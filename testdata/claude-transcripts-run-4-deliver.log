@@ -1,0 +1,39 @@
+v0.1.0 is already published
+nelsonlaptop: 2026-11-29T20:33:22.518-08:00 pid=21988 info run started
+nelsonlaptop: 2026-11-29T20:33:22.519-08:00 pid=21988 info step name="Defender exclusion"
+upstairspc: 2026-11-29T20:33:22.135-08:00 pid=31248 info run started
+upstairspc: 2026-11-29T20:33:22.138-08:00 pid=31248 info step name="Defender exclusion"
+nelsonpc: 2026-11-29T20:33:22.402-08:00 pid=72512 info run started
+nelsonpc: 2026-11-29T20:33:22.403-08:00 pid=72512 info step name="Defender exclusion"
+treadmill: 2026-11-29T20:33:21.847-08:00 pid=6112 info run started
+treadmill: 2026-11-29T20:33:21.848-08:00 pid=6112 info step name="Defender exclusion"
+upstairspc: 2026-11-29T20:33:22.351-08:00 pid=31248 info step name="signing certificate"
+upstairspc: 2026-11-29T20:33:22.357-08:00 pid=31248 info step name="Forgejo token"
+nelsonpc: 2026-11-29T20:33:22.548-08:00 pid=72512 info step name="signing certificate"
+nelsonpc: 2026-11-29T20:33:22.555-08:00 pid=72512 info step name="Forgejo token"
+nelsonlaptop: 2026-11-29T20:33:22.802-08:00 pid=21988 info step name="signing certificate"
+nelsonlaptop: 2026-11-29T20:33:22.804-08:00 pid=21988 info step name="Forgejo token"
+nelsonpc: 2026-11-29T20:33:22.729-08:00 pid=72512 info step name="app repositories"
+treadmill: 2026-11-29T20:33:22.124-08:00 pid=6112 info step name="signing certificate"
+treadmill: 2026-11-29T20:33:22.128-08:00 pid=6112 info step name="Forgejo token"
+nelsonlaptop: 2026-11-29T20:33:23.155-08:00 pid=21988 info step name="app repositories"
+upstairspc: 2026-11-29T20:33:22.852-08:00 pid=31248 info step name="app repositories"
+nelsonpc: 2026-11-29T20:33:23.058-08:00 pid=72512 info step name=registrations
+treadmill: 2026-11-29T20:33:22.541-08:00 pid=6112 info step name="app repositories"
+upstairspc: 2026-11-29T20:33:23.143-08:00 pid=31248 info step name=registrations
+nelsonlaptop: 2026-11-29T20:33:23.562-08:00 pid=21988 info step name=registrations
+treadmill: 2026-11-29T20:33:22.810-08:00 pid=6112 info step name=registrations
+nelsonlaptop: error: romaine-life/claude-transcripts at v0.1.0: at-app.json: invalid character '.' in string escape code
+nelsonlaptop: at-update --task-run: at-update reported errors
+treadmill: error: romaine-life/claude-transcripts at v0.1.0: at-app.json: invalid character '.' in string escape code
+treadmill: at-update --task-run: at-update reported errors
+upstairspc: error: romaine-life/claude-transcripts at v0.1.0: at-app.json: invalid character '.' in string escape code
+upstairspc: at-update --task-run: at-update reported errors
+nelsonpc: error: romaine-life/claude-transcripts at v0.1.0: at-app.json: invalid character '.' in string escape code
+nelsonpc: at-update --task-run: at-update reported errors
+nelsonpc: SSH exit 1
+upstairspc: SSH exit 1
+treadmill: SSH exit 1
+nelsonlaptop: SSH exit 1
+🏁  Job failed
+Job 'deliver' failed

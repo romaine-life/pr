@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -20,7 +21,8 @@ import (
 // has the release (AGT-84: said while at-update had refused chrome-tab v0.1.0 on every
 // PC). A PC's word is its at-update's on the activity topic, or the release run's: the
 // delivery job's lines for it, which say it took the release as soon as it does, and, once
-// the job ends, whether at-update ran there to the end.
+// the job ends, whether at-update ran there to the end. Only the job's latest attempt
+// counts: a failure heard before it began is of an earlier one (AGT-89).
 func (l Look) onPCs(n records.Note, t *records.Target) (done bool, problem string, err error) {
 	pcs, away, err := l.pcs(t.Repo, t.Tag, t.Tool)
 	if err != nil {
@@ -59,6 +61,15 @@ func (l Look) onPCs(n records.Note, t *records.Target) (done bool, problem strin
 		}
 	}
 	if run != nil {
+		for i, r := range t.PCs {
+			if r.Version == "" && r.Failed != "" && r.At < run.since {
+				// A failure from before the delivery's latest attempt began is of an earlier
+				// one: that attempt says what the PC did (AGT-89: at-home-tools v1.0.592's
+				// first attempt's refusal, told as Install failed again while its rerun
+				// installed it on all four PCs).
+				t.PCs[i].Failed, t.PCs[i].At = "", 0
+			}
+		}
 		words := deliveryWords(l.deliveryLog(t.Repo, run.job.ID), pcs, t.Tool)
 		for i, r := range t.PCs {
 			if r.Version != "" {
@@ -174,12 +185,19 @@ func (l Look) toolOf(repo, tag string) string {
 }
 
 // deliveryRun is the run that delivers a release to the PCs: its number, its delivery job,
-// and whether that job has ended and passed.
+// whether that job has ended and passed, and since, when the job's latest attempt began.
+// A rerun of the job, or of its run, is a new attempt of the same job, whose log is the
+// one Forgejo answers for it.
 type deliveryRun struct {
 	number        int
 	job           forgejo.Job
 	ended, passed bool
+	since         int64
 }
+
+// notBegun is the start of an attempt not begun: every failure heard so far is of an
+// earlier attempt.
+const notBegun = math.MaxInt64
 
 // deliveryRun is the release run of t's release: the newest run on the commit its tag
 // names whose delivery job ran or is to run, nil while there is none. The runs are read
@@ -222,9 +240,38 @@ func (l Look) deliveryRun(t *records.Target) (*deliveryRun, error) {
 			continue
 		}
 		over := job.Status == "success" || job.Status == "failure" || job.Status == "cancelled"
-		return &deliveryRun{number: run.Index, job: job, ended: over, passed: job.Status == "success"}, nil
+		since, err := l.attemptStart(t.Repo, job, over)
+		if err != nil {
+			return nil, err
+		}
+		return &deliveryRun{number: run.Index, job: job, ended: over, passed: job.Status == "success", since: since}, nil
 	}
 	return nil, nil
+}
+
+// attemptStart is when job's latest attempt began, as its first step's start: Forgejo
+// answers a job's steps from its latest attempt, and a rerun clears them until a runner
+// takes it, so a job that is yet to run or has no step started has not begun (notBegun).
+// An ended job with no step known (its run cancelled) is taken as begun before anything
+// was heard.
+func (l Look) attemptStart(repo string, job forgejo.Job, over bool) (int64, error) {
+	if job.Status == "waiting" || job.Status == "blocked" {
+		return notBegun, nil
+	}
+	full, err := l.Forge.Job(repo, job.ID)
+	if err != nil {
+		return 0, err
+	}
+	var since int64
+	for _, s := range full.Steps {
+		if at, ok := forgejoTime(s.Started); ok && (since == 0 || at.Unix() < since) {
+			since = at.Unix()
+		}
+	}
+	if since == 0 && !over {
+		return notBegun, nil
+	}
+	return since, nil
 }
 
 // deliveryLog is a delivery job's log, "" where it can't be read or hasn't begun.

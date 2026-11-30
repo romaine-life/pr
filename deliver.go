@@ -49,6 +49,8 @@ type Forge interface {
 	// CommitRuns is every run on a commit, newest first, a dispatched one included.
 	CommitRuns(repo, sha string) ([]forgejo.Run, error)
 	Jobs(repo string, runID int64) ([]forgejo.Job, error)
+	// Job is one job with its latest attempt's steps.
+	Job(repo string, id int64) (*forgejo.Job, error)
 	JobLog(repo string, id, offset int64) ([]byte, error)
 	Rerun(repo string, id int64) error
 	Cancel(repo string, id int64) error

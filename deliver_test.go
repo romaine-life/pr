@@ -1682,6 +1682,18 @@ func TestAnAppReleaseSaysItRunsAtUpdateOnEveryPC(t *testing.T) {
 }
 
 func (f *forge) Jobs(_ string, runID int64) ([]forgejo.Job, error) { return f.jobs[runID], nil }
+
+// Job is a job of jobs by its id, with the steps a test gave it: its latest attempt's.
+func (f *forge) Job(_ string, id int64) (*forgejo.Job, error) {
+	for _, jobs := range f.jobs {
+		for _, j := range jobs {
+			if j.ID == id {
+				return &j, nil
+			}
+		}
+	}
+	return nil, forgejo.ErrNotFound
+}
 func (f *forge) JobLog(_ string, id, _ int64) ([]byte, error) {
 	log, ok := f.logs[id]
 	if !ok {
