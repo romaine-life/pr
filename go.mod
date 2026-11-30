@@ -6,7 +6,7 @@ require (
 	forgejo.romaine.life/romaine-life/cluster v0.1.0
 	forgejo.romaine.life/romaine-life/forgejo-api v0.1.0
 	forgejo.romaine.life/romaine-life/netclient v0.1.1
-	forgejo.romaine.life/romaine-life/strip-protocol v0.1.1
+	forgejo.romaine.life/romaine-life/strip-protocol v0.1.2
 	forgejo.romaine.life/romaine-life/strip-store v0.1.2
 	github.com/romaine-life/auth v0.1.78
 	github.com/romaine-life/logline v0.1.5
