@@ -1,0 +1,42 @@
+# pr
+
+The PR engine the house's pull-request tools and strip-owner run on: one fixed read of a pull
+request's state, waits on its CI, its hand-over to merge-queue, a loop keeping open PRs fresh,
+following a merged PR through its release and apply to delivered, and the strip's record of
+each.
+
+- **pull-request** (romaine-life/pull-request) is its command line: `status`, `watch`,
+  `ready`, `merge`, and the PR programs that become its subcommands.
+- **strip-owner** follows each handed-over PR to delivered with it (`Look`, `ApplyReport`,
+  `PCReport`), including which repositories a release's take-up reaches (fleet.json's
+  `no-take-up` topic and `heldModules`).
+- **tmux-strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
+  through it.
+
+It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/romaine-life/forgejo-api),
+the cluster through [cluster](https://forgejo.romaine.life/romaine-life/cluster), and writes the
+strip's state through [strip-protocol](https://forgejo.romaine.life/romaine-life/strip-protocol);
+its tests run a strip-owner server in process from
+[strip-store](https://forgejo.romaine.life/romaine-life/strip-store). It was agent-tools' `pr`
+package until shared packages got repositories of their own
+([AGT-85](https://openproject.home.romaine.life/wp/AGT-85),
+[AHT-258](https://openproject.home.romaine.life/wp/AHT-258)).
+
+## Using it
+
+```text
+require forgejo.romaine.life/romaine-life/pr v0.1.0
+```
+
+## Testing
+
+`go test ./...`, against `httptest` servers and an in-process strip; nothing reaches Forgejo,
+the cluster or the live strip.
+
+## Shipping
+
+A library: the `release-module` topic in
+[pipeline-templates](https://forgejo.romaine.life/romaine-life/pipeline-templates)' `fleet.json`
+tags each merge that changes the code, and every fleet repository whose `go.mod` requires it
+gets a take-up. Forgejo pushes it to its public GitHub copy, which `proxy.golang.org` serves to
+builds outside CI.
