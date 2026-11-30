@@ -6,8 +6,8 @@ forgejo.romaine.life/romaine-life/netclient v0.1.1 h1:LT25etmxR5ikx2U7H62AEl0ZWE
 forgejo.romaine.life/romaine-life/netclient v0.1.1/go.mod h1:kBy//rRAWIAPqiZIlO2yjVmu0fLRU7D/HU3olHbGRkI=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.0 h1:n3FctUbjh7P5tNn2sB4fa9fGdUtJgTfIFDhP0kRI9Dg=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.0/go.mod h1:Lmj3gMy2qieMid+tIIbxgOWJNgy1ubpl8CLW2dCDtcs=
-forgejo.romaine.life/romaine-life/strip-store v0.1.0 h1:UC8xKnObut9gFlF5xlDeNj+0Um3E7APu/UdDZcLR3ME=
-forgejo.romaine.life/romaine-life/strip-store v0.1.0/go.mod h1:zxp6htkmN9nfgC+DgZYlf6xjkRffSZsPV/+3p6dZxGM=
+forgejo.romaine.life/romaine-life/strip-store v0.1.1 h1:YYI8EBWg8hnLTaNM6pbJiyqVF1veaFk4Adv7oDmFw1s=
+forgejo.romaine.life/romaine-life/strip-store v0.1.1/go.mod h1:zxp6htkmN9nfgC+DgZYlf6xjkRffSZsPV/+3p6dZxGM=
 github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4 h1:/vQbFIOMbk2FiG/kXiLl8BRyzTWDw7gX/Hz7Dd5eDMs=
 github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4/go.mod h1:hN7oaIRCjzsZ2dE+yG5k+rsdt3qcwykqK6HVGcKwsw4=
 github.com/99designs/keyring v1.2.2 h1:pZd3neh/EmUzWONb35LxQfvuY7kiSXAq3HQd97+XBn0=
@@ -46,10 +46,10 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
-github.com/romaine-life/auth v0.1.67 h1:gPLSAMkSiB7trEQk2q6PqqrjTv/2oOK/KDxNWws5WHU=
-github.com/romaine-life/auth v0.1.67/go.mod h1:Z7QmAx+OASAclFXQYOhSB7x2a6qulKsVGj/yyMdv3kM=
-github.com/romaine-life/logline v0.1.0 h1:Hd2+bz0wEKwAHtntHPtZZtUMromZoeD2rAdj3oMCdeE=
-github.com/romaine-life/logline v0.1.0/go.mod h1:zJcP0wuqoC+eolAaPsbT7rD+Ia9tHkPLeAiFXuh6jbo=
+github.com/romaine-life/auth v0.1.78 h1:kBTLRof62uDODKcSBlUOeYguSsOgxpOQJz/tiXrn94Q=
+github.com/romaine-life/auth v0.1.78/go.mod h1:Z7QmAx+OASAclFXQYOhSB7x2a6qulKsVGj/yyMdv3kM=
+github.com/romaine-life/logline v0.1.5 h1:z1b1u03xHjU83gh3KqXjvHO3vw1bTWO39XJyUBYezf4=
+github.com/romaine-life/logline v0.1.5/go.mod h1:zJcP0wuqoC+eolAaPsbT7rD+Ia9tHkPLeAiFXuh6jbo=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.3.0 h1:NGXK3lHquSN08v5vWalVI/L8XU9hdzE/G6xsrze47As=
 github.com/stretchr/objx v0.3.0/go.mod h1:qt09Ya8vawLte6SNmTgCsAVtYtaKzEcn8ATUoHMkEqE=
