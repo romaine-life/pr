@@ -36,7 +36,7 @@ var linearBase = "https://mcp.linear.app"
 
 // ErrLinearNotSignedIn is a lookup with no session, a normal way to run: the read says
 // what to search for instead.
-var ErrLinearNotSignedIn = errors.New("not signed in to Linear; run `pr-linear login`")
+var ErrLinearNotSignedIn = errors.New("not signed in to Linear; run `pull-request linear login`")
 
 // refreshEarly is how long before its expiry a token is renewed.
 const refreshEarly = 2 * time.Minute

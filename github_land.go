@@ -196,7 +196,7 @@ func GitHubDelivery(n Note) (records.Delivery, string) {
 			Text("commit", short(n.Merge)).
 			Row("state", "merged, not applied").
 			Row("waiting for", "the repo's next merge, which carries the change; a failed apply is never rerun").
-			Claude("log", records.Code("apply-watch "+n.URL)).
+			Claude("log", records.Code("pull-request apply-watch "+n.URL)).
 			String()
 	}
 	return records.Delivery{}, ""

@@ -127,7 +127,7 @@ func TestAGitHubMergeIsDeliveredWhenItsApplyPasses(t *testing.T) {
 		{"applying", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"in_progress","run_started_at":"2026-11-10T10:00:00Z"}]}`, false, false, ""},
 		{"applied", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"completed","conclusion":"success","run_started_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:05:00Z"}]}`, true, true, ""},
 		{"failed", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"completed","conclusion":"failure","run_started_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:05:00Z"}]}`, true, false, "**Apply failed**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| commit | aaaaaaa |\n| state | merged, not applied |\n" +
-			"| waiting for | the repo's next merge, which carries the change; a failed apply is never rerun |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| log | `apply-watch https://github.com/o/r/pull/5` |"},
+			"| waiting for | the repo's next merge, which carries the change; a failed apply is never rerun |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| log | `pull-request apply-watch https://github.com/o/r/pull/5` |"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeGH(t, map[string]string{

@@ -505,7 +505,7 @@ func printWiz(w io.Writer, sha string, findings []wizFinding, replies map[int64]
 		}
 		switch {
 		case notSignedIn:
-			fmt.Fprintf(w, "           Linear: search Linear for rule %s; the ticket that names it is the disposition (pr-linear login does this for you)\n", f.ruleID)
+			fmt.Fprintf(w, "           Linear: search Linear for rule %s; the ticket that names it is the disposition (pull-request linear login does this for you)\n", f.ruleID)
 		case lookupErr != nil && len(issues) == 0:
 			fmt.Fprintf(w, "           Linear: not looked up; %v\n", lookupErr)
 		case len(issues) == 0:

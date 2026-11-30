@@ -1,5 +1,5 @@
-// Package pr is the pr tools (pull-request status, pull-request watch, pull-request ready, apply-watch, manual-apply,
-// pr-merge-watch, pr-linear) and the hold they take: one fixed read of a pull request's
+// Package pr is the pr tools (pull-request status, watch, ready, apply-watch, manual-apply,
+// merge-watch and linear) and the hold they take: one fixed read of a pull request's
 // state, waits on its CI, its hand-over, a loop keeping open PRs fresh, following a merged
 // PR to delivered or through its apply, and the strip's record of each.
 package pr
