@@ -1509,6 +1509,27 @@ func TestAPushRunWithNoJobOnTheMergeYetIsWaitedFor(t *testing.T) {
 	}
 }
 
+// A repo whose home PCs' home-sync runs in the default suite's push run (pipeline-templates
+// PIPT-85) keeps no workflow of its own: the run waiting behind the one before it, its pcs
+// job with no status yet, holds the delivery as AGT-57's own workflow did, until it's over.
+func TestTheDefaultSuitePushRunIsWaitedFor(t *testing.T) {
+	x := newDelivery(t, "o/home")
+	x.n.Release = records.CheckPassed
+	x.f.statuses["m1"] = []forgejo.Status{runStatus("Suite default / scope (push)", "success", 1837)}
+	x.f.actionRuns[1837] = forgejo.Run{Workflow: "default/ci.yml", CommitSHA: "m1", Status: "waiting", Event: "push"}
+	x.f.actionRuns[1836] = forgejo.Run{Workflow: "default/ci.yml", CommitSHA: "m1", Status: "running", Event: "pull_request"}
+	x.look()
+	if x.d.Done || x.d.Targets[0].Released {
+		t.Fatalf("delivered while its default suite push run waited: %+v", x.d)
+	}
+	x.f.actionRuns[1837] = forgejo.Run{Workflow: "default/ci.yml", CommitSHA: "m1", Status: "success", Event: "push"}
+	x.f.statuses["m1"] = append(x.f.statuses["m1"], runStatus("Suite default / pcs (push)", "success", 1837))
+	x.look()
+	if !x.d.Done {
+		t.Fatalf("not delivered once its default suite push run passed: %q %+v", x.problem, x.d)
+	}
+}
+
 func TestWorkflowTitleIsItsNameOrItsFile(t *testing.T) {
 	if got := workflowTitle("name: 'home-sync' # shown\non:\n  push:\n", "h.yml"); got != "home-sync" {
 		t.Fatal(got)

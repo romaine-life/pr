@@ -113,6 +113,9 @@ const (
 	suitesRepo = "romaine-life/pipeline-templates"
 	fleetFile  = "fleet.json"
 	suiteBump  = "go/dependencies.yml"
+	// defaultSuitePush is the default suite's run on a push, which holds the home PCs'
+	// home-sync run for a repo with the home-sync-push topic (PIPT-85).
+	defaultSuitePush = "default/ci.yml"
 )
 
 // fleetEntry is the part of a fleet list entry strip-owner reads. NAS says homesvc on
@@ -775,8 +778,20 @@ func (l Look) releaseFailed(n records.Note, t records.Target, branch string, fai
 // merge before it) is missing, not passed: the merge's other runs passing then said
 // nothing of whether the PCs had the change (AGT-57, shell-config-profile-home 602,
 // delivered while its home-sync run waited and then was cancelled). A workflow with a
-// paths filter may rightly not run, so it isn't waited for.
+// paths filter may rightly not run, so it isn't waited for. The default suite's push run is
+// waited for the same way, by the run itself: its pcs job starts the home PCs' home-sync for
+// a repo with the home-sync-push topic and waits behind the one before it (pipeline-templates
+// PIPT-85), so a repo with no workflows of its own isn't delivered while it waits.
 func (l Look) unseenPushRun(repo, branch, sha string) (string, error) {
+	runs, err := l.Forge.CommitRuns(repo, sha)
+	if err != nil {
+		return "", err
+	}
+	for _, run := range runs {
+		if run.Workflow == defaultSuitePush && run.Event == "push" && !run.Over() {
+			return run.Workflow, nil
+		}
+	}
 	names, err := l.Forge.Workflows(repo, branch)
 	if errors.Is(err, forgejo.ErrNotFound) {
 		return "", nil
