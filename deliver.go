@@ -678,7 +678,7 @@ func (l Look) draftRelease(n records.Note, t records.Target, r forgejo.Release) 
 	}
 	failed = kept
 	if len(failed) == 0 {
-		return "", nil
+		return batchUnpublished(n, t, r, statuses), nil
 	}
 	slices.SortFunc(failed, func(a, b failedRun) int { return a.Number - b.Number })
 	x := records.NewNotice("Release unpublished", n.Title, n.URL).
@@ -694,6 +694,30 @@ func (l Look) draftRelease(n records.Note, t records.Target, r forgejo.Release) 
 		x.Claude("rerun", "the failed run, run again on Forgejo, for a fault outside the change, such as Forgejo's or a runner's")
 	}
 	return x.String(), nil
+}
+
+// batchUnpublished is what a complete draft whose runs all passed waits on where a landing's
+// batch was to publish it: nothing while merge-queue's delivery status holds it, pending (a
+// complete draft held is waiting, not failed: draftRelease returns before this while any
+// status is pending); and where that status failed, the batch's word, since its run won't
+// publish the draft now (Forgejo refused the batch's run, or it failed) and no event will
+// move it on. Without the status, nothing, as before.
+func batchUnpublished(n records.Note, t records.Target, r forgejo.Release, statuses []forgejo.Status) string {
+	s := batchStatus(statuses)
+	if s == nil || s.Status == "pending" || s.Status == "success" {
+		return ""
+	}
+	x := records.NewNotice("Release unpublished", n.Title, n.URL).
+		Row("release", path.Base(t.Repo)+" "+records.Link(r.Tag, r.HTMLURL)+", still a draft").
+		Text("commit", short(r.Commit)).
+		Row("batch", batchLink(*s)).
+		Text("merge-queue", s.Description).
+		Row("waiting for", "a published release holding the change")
+	if number := batchRun(*s); number != 0 {
+		x.Claude("log", records.Code("pull-request logs "+runPage(suitesRepo, number)+" --job "+records.JobDeliver))
+	}
+	return x.Claude("rerun", "its release run, run again on Forgejo, which publishes and delivers it itself now that merge-queue no longer holds it, for a fault outside the change").
+		String()
 }
 
 // runLinks names failed runs by number, each linked to its page.

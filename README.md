@@ -16,7 +16,12 @@ each.
   starts nothing for it: it waits until that branch's `go.mod` requires the version or newer,
   and tells merge-queue's comment on the landed PR when it couldn't write the bump
   ([MQ-8](https://openproject.home.romaine.life/wp/MQ-8)). One off the suites still has its
-  own `dispatch.yml` started and its take-up PR followed.
+  own `dispatch.yml` started and its take-up PR followed. An app release whose commit carries
+  merge-queue's `merge-queue / delivery` status is delivered by its landing's batch
+  ([MQ-11](https://openproject.home.romaine.life/wp/MQ-11)): its complete draft waits while the
+  status is pending, its install follows the batch's `deliver.yml` run in pipeline-templates
+  that the status links, each PC's result read from its at-update's answer for that release,
+  and a failed status leaving the draft unpublished is told.
 - **tmux-strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
   through it.
 

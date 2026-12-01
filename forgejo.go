@@ -89,8 +89,13 @@ func pendingRun(s forgejo.Status) int {
 	return runNumber(s)
 }
 
-// runNumber is the run number a status names, 0 for one that names no run.
+// runNumber is the run number a status names, 0 for one that names no run of the commit's
+// own repo: merge-queue's delivery status links a landing's batch run, which is
+// pipeline-templates' (batchContext), never one of the repo whose commit it is on.
 func runNumber(s forgejo.Status) int {
+	if s.Context == batchContext {
+		return 0
+	}
 	m := statusRun.FindStringSubmatch(s.TargetURL)
 	if m == nil {
 		return 0

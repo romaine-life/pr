@@ -34,6 +34,7 @@ type forge struct {
 	onUpdate   func() error    // what Forgejo does on an update: nil, it succeeds
 	gone       map[string]bool // repos Forgejo has none of
 	actionRuns map[int]forgejo.Run
+	suiteRuns  map[int]forgejo.Run // pipeline-templates' own runs: a landing's batch runs
 	reran      []int64
 	cancelled  []int64
 	jobs       map[int64][]forgejo.Job // by run id
@@ -114,7 +115,12 @@ func (f *forge) Dispatch(repo, workflow, ref string) error {
 func (f *forge) Runs(repo, workflow string, _ time.Time) ([]forgejo.WorkflowRun, error) {
 	return f.runs[repo+" "+workflow], nil
 }
-func (f *forge) Run(_ string, index int) (forgejo.Run, error) { return f.actionRuns[index], nil }
+func (f *forge) Run(repo string, index int) (forgejo.Run, error) {
+	if repo == suitesRepo {
+		return f.suiteRuns[index], nil
+	}
+	return f.actionRuns[index], nil
+}
 
 // CommitRuns lists the runs of actionRuns on sha, newest first, as Forgejo's runs list
 // does, numbered by their key there.
@@ -1942,7 +1948,7 @@ func TestADeliveryIsReadFromTheJobThatRan(t *testing.T) {
 // deliver where a delivery kept no name.
 func TestDeliverySaidWithNoLog(t *testing.T) {
 	f := &forge{}
-	if said := deliveryWords((Look{Forge: f}).deliveryLog("o/tool", 4), []string{"nelsonpc"}, "tool"); len(said) != 0 {
+	if said := deliveryWords((Look{Forge: f}).deliveryLog("o/tool", 4), []string{"nelsonpc"}, "tool", "o/tool"); len(said) != 0 {
 		t.Fatalf("%v", said)
 	}
 	jobs := []forgejo.Job{{ID: 1, Name: "deliver", Status: "skipped"}, {ID: 2, Name: "mypcs", Status: "success"}, {ID: 3, Name: "home-sync / pcs", Status: "running"}, {ID: 4, Name: "deliver", Status: "success"}}

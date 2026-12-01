@@ -263,7 +263,7 @@ func TestAPCsResultIsTheLineNamingTheApp(t *testing.T) {
 func TestACheckedOutPCTheJobCouldntReachIsAway(t *testing.T) {
 	words := deliveryWords("nelsonlaptop: checked out and not reachable, so it takes the release at its next at-update run\n"+
 		"treadmill wake E8:FF:1E:D8:9B:FB: SSH exit 255\n"+
-		"nelsonpc: still not reachable 3 minutes after its wake packet\n", []string{"nelsonlaptop", "treadmill", "nelsonpc"}, "tool")
+		"nelsonpc: still not reachable 3 minutes after its wake packet\n", []string{"nelsonlaptop", "treadmill", "nelsonpc"}, "tool", "o/tool")
 	if w := words["nelsonlaptop"]; !w.away || w.failed != "" {
 		t.Errorf("checked out: %+v", w)
 	}
