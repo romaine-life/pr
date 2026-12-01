@@ -22,8 +22,8 @@ fi
 
 # Every mutator gremlins has, not just its default five.
 all="--arithmetic-base --conditionals-boundary --conditionals-negation --increment-decrement \
---invert-assignments --invert-bitwise --invert-bitwise-assignments --invert-logical \
---invert-loop-ctrl --invert-negatives --remove-self-assignments"
+--invert-assignments --invert-bitwise --invert-bwassign --invert-logical \
+--invert-loopctrl --invert-negatives --remove-self-assignments"
 start=$(date +%s)
 pin gremlins unleash --workers 2 --timeout-coefficient 5 $all --output "$out/$repo.json" . 2>&1 \
   | grep -vE '^\s*$'
