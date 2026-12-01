@@ -1191,7 +1191,7 @@ func TestATakeUpStartedBeforeMergeQueueBumpsWaitsForMain(t *testing.T) {
 		{Repo: "o/tools", Needs: "example.com/o/lib v0.1.135", ModPath: ".", Since: merged, Started: merged, Run: oldSuiteBump},
 	}
 	x.look()
-	if len(x.f.dispatched) != 0 || x.problem != "" || x.d.Done || x.d.Targets[1].Run != "" {
+	if len(x.f.dispatched) != 0 || x.problem != "" || x.d.Done || x.d.Targets[1].Run != "" || !x.d.Targets[1].QueueBumps {
 		t.Fatalf("%q %q %+v", x.f.dispatched, x.problem, x.d.Targets[1])
 	}
 	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.135\n"

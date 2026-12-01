@@ -287,12 +287,16 @@ func (l Look) Advance(n records.Note, d records.Delivery) (records.Delivery, str
 				t.Job = e.deliveryJob()
 			}
 			t.Delivers = t.Job != ""
+			// A downstream repo on the suites takes the module up by merge-queue's bump on
+			// its main (MQ-8), which its step's words say; set on each look, so a target
+			// kept before the field says it too.
+			t.QueueBumps = listed && t.Needs != ""
 			problem, err := l.release(n, &t, now)
 			if err != nil {
 				return d, "", nil, err
 			}
 			if problem != "" {
-				problems = append(problems, records.WithClaude(problem, facts(t, listed)...))
+				problems = append(problems, records.WithClaude(problem, t.Facts()...))
 			}
 			if t.Released {
 				// A downstream repo off the suites that already carried it took no time of
@@ -1634,29 +1638,6 @@ func shownVersion(version string) string {
 	return version
 }
 
-// facts are the Claude rows a notice about t's current step carries (records' Facts). A
-// target on the suites takes its module up by merge-queue's bump on its main, not by a
-// take-up run's PR, so its take-up step says so.
-func facts(t records.Target, listed bool) [][2]string {
-	rows := t.Facts()
-	if !listed || t.Needs == "" || t.Released {
-		return rows
-	}
-	module, version, _ := strings.Cut(t.Needs, " ")
-	if len(version) == 40 {
-		version = version[:7]
-	}
-	name, wants := path.Base(t.Repo), path.Base(module)+" "+version
-	pr := name + "'s take-up run opens a PR moving its go.mod to " + wants + ", which Forgejo's scheduled merge lands on its main"
-	bump := "merge-queue writes " + name + "'s dependency bump to " + wants + " onto its main as one commit once that release is tagged, " +
-		"or says on the PR it landed why it couldn't; strip-owner reads " + name + "'s main on each look, which a push there brings, " +
-		"until its go.mod requires " + wants + " or newer"
-	for i := range rows {
-		rows[i][1] = strings.Replace(rows[i][1], pr, bump, 1)
-	}
-	return rows
-}
-
 // passed settles a release run strip-owner started that passed. Releases are read again,
 // as the run may have released since this look first read them; with none holding the
 // change, the repo made no release of it (mgba releases only a new upstream build,
@@ -2048,7 +2029,7 @@ func (l Look) takers(repo, gomod, version string, have []records.Target, now int
 				return nil, err
 			}
 			if required(string(gomod), module[1]) != "" {
-				out = append(out, records.Target{Repo: taker, Needs: module[1] + " " + version, ModPath: ".", Since: now})
+				out = append(out, records.Target{Repo: taker, Needs: module[1] + " " + version, ModPath: ".", QueueBumps: true, Since: now})
 			}
 			continue
 		}
