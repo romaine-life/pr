@@ -132,7 +132,7 @@ func phoneRun53(t *testing.T, draft bool) *delivery {
 	x := newDelivery(t, repo)
 	x.n.Number, x.n.Merge = 10, commit
 	x.n.Release = records.CheckFailed
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"romaine-life/phone": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"romaine-life/phone": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.files[repo+"@v0.1.8:at-app.json"] = `{"schema": 1, "apps": {"phone": {"assets": {"phone.exe": "phone.exe"}, "entry": "phone.exe", "registers": {"logs": ["%LOCALAPPDATA%\\phone\\phone.log"]}}}}`
@@ -212,7 +212,7 @@ func TestARunDispatchedAtTheSameCommitDeliversIt(t *testing.T) {
 func TestAPCsResultIsTheLineNamingTheApp(t *testing.T) {
 	const repo = "romaine-life/guitar-tabs"
 	x := newDelivery(t, repo)
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"romaine-life/guitar-tabs": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"romaine-life/guitar-tabs": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.tags[repo] = []forgejo.Tag{{Name: "v0.1.75"}}
@@ -300,7 +300,7 @@ func TestAReleaseIsCompleteOnlyOnceItsRunDeliveredIt(t *testing.T) {
 	} {
 		t.Run(c.repo, func(t *testing.T) {
 			x := newDelivery(t, c.repo)
-			x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"` + c.repo + `": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+			x.f.topics = map[string][]string{c.repo: {"ci-go", "ci-release", "app", "release-go"}}
 			x.f.files[homeRepo+"@main:"+homeState] = homePCs
 			x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 			x.f.files[c.repo+"@"+c.tag+":at-app.json"] = c.manifest
@@ -333,7 +333,7 @@ func TestAReleaseIsCompleteOnlyOnceItsRunDeliveredIt(t *testing.T) {
 		})
 	}
 	x := newDelivery(t, "romaine-life/chrome-tab")
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"romaine-life/chrome-tab": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"romaine-life/chrome-tab": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.tags["romaine-life/chrome-tab"] = []forgejo.Tag{{Name: "v0.1.2"}}

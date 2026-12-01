@@ -8,8 +8,10 @@ each.
 - **pull-request** (romaine-life/pull-request) is its command line: `status`, `watch`,
   `ready`, `merge`, and the PR programs that become its subcommands.
 - **strip-owner** follows each handed-over PR to delivered with it (`Look`, `ApplyReport`,
-  `PCReport`), including which repositories a release's take-up reaches (fleet.json's
-  `no-take-up` topic and `heldModules`).
+  `PCReport`), reading each repository's suites (its `ci-` topics), what applies it (the
+  `nas` and `applier-<service>.<where>` topics) and which repositories a release's take-up
+  reaches (the `no-take-up` topic) from its topics on Forgejo, never a list of repositories
+  ([PIPT-78](https://openproject.home.romaine.life/wp/PIPT-78)).
 - **tmux-strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
   through it.
 

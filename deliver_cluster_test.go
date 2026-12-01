@@ -236,7 +236,7 @@ func TestAComponentTheChangeDidNotRebuildHoldsNothing(t *testing.T) {
 func TestAnAppRunningItsRepositorysImageAtAnOlderReleaseWaits(t *testing.T) {
 	x := newDelivery(t, "o/player")
 	x.n.Release = records.CheckRunning
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/player": {"suites": ["cluster-service", "release"]}}}`
+	x.f.topics = map[string][]string{"o/player": {"ci-cluster-service", "ci-release"}}
 	session := app("session", "o/player", "m1", "forgejo.romaine.life/o/player:v0.25.1.2@sha256:00")
 	x.onCluster(session)
 	x.release("o/player", "v0.25.1.3", "m1", 30, false)
@@ -258,7 +258,7 @@ func TestAnAppRunningItsRepositorysImageAtAnOlderReleaseWaits(t *testing.T) {
 func TestAReleaseCarryingItsLastImageOnWaitsForThatImage(t *testing.T) {
 	x := newDelivery(t, "o/player")
 	x.n.Release = records.CheckRunning
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/player": {"suites": ["cluster-service", "release"]}}}`
+	x.f.topics = map[string][]string{"o/player": {"ci-cluster-service", "ci-release"}}
 	x.f.files["o/player@release/v0.25.1.5:image.txt"] = "forgejo.romaine.life/o/player:v0.25.1.4@sha256:11\n"
 	session := app("session", "o/player", "m1", "forgejo.romaine.life/o/player:v0.25.1.3@sha256:00")
 	x.onCluster(session)

@@ -21,6 +21,7 @@ type forge struct {
 	history    map[string][]string      // a ref's commits
 	files      map[string]string        // repo@ref:path
 	repos      []string
+	topics     map[string][]string // repo: its topics on Forgejo
 	runs       map[string][]forgejo.WorkflowRun
 	prs        map[string]*forgejo.PR // repo head
 	numbered   map[string]*forgejo.PR // repo#number
@@ -86,7 +87,19 @@ func (f *forge) Workflows(repo, ref string) ([]string, error) {
 	}
 	return out, nil
 }
-func (f *forge) Repos(string) ([]string, error) { return f.repos, nil }
+func (f *forge) Repos(string) ([]forgejo.Repo, error) {
+	var out []forgejo.Repo
+	for _, r := range f.repos {
+		out = append(out, forgejo.Repo{FullName: r, Topics: f.topics[r]})
+	}
+	return out, nil
+}
+func (f *forge) Topics(repo string) ([]string, error) {
+	if f.gone[repo] {
+		return nil, forgejo.ErrNotFound
+	}
+	return f.topics[repo], nil
+}
 func (f *forge) DefaultBranch(repo string) (string, error) {
 	if f.gone[repo] {
 		return "", forgejo.ErrNotFound
@@ -802,14 +815,14 @@ func TestADroppedPushRunIsStartedAgain(t *testing.T) {
 func TestASuiteRepoDroppedPushStartsItsPublishingSuite(t *testing.T) {
 	x := newDelivery(t, "o/svc")
 	x.release("o/svc", "v0.1.4", "old", -900, false)
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/svc": {"suites": ["go", "cluster-service"]}, "o/notes": {"suites": ["docs"]}}}`
+	x.f.topics = map[string][]string{"o/svc": {"ci-go", "ci-cluster-service"}, "o/notes": {"ci-docs"}}
 	x.look()
 	x.look()
 	if strings.Join(x.f.dispatched, "|") != "o/svc cluster-service/ci.yml main" {
 		t.Fatalf("%q", x.f.dispatched)
 	}
 	y := newDelivery(t, "o/notes")
-	y.f.files[suitesRepo+"@main:fleet.json"] = x.f.files[suitesRepo+"@main:fleet.json"]
+	y.f.topics = x.f.topics
 	y.look()
 	if !y.d.Done || len(y.f.dispatched) != 0 {
 		t.Fatalf("%+v %q", y.d, y.f.dispatched)
@@ -821,7 +834,7 @@ func TestASuiteRepoDroppedPushStartsItsPublishingSuite(t *testing.T) {
 func TestASuiteRepoWithNothingToRunOnPushIsDeliveredAtMerge(t *testing.T) {
 	x := newDelivery(t, "o/lab")
 	x.n.Release = records.CheckWaiting
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/lab": {"suites": ["python"]}}}`
+	x.f.topics = map[string][]string{"o/lab": {"ci-python"}}
 	x.look()
 	if !x.d.Done || x.problem != "" || len(x.f.dispatched) != 0 {
 		t.Fatalf("%+v %q %q", x.d, x.problem, x.f.dispatched)
@@ -838,7 +851,7 @@ func TestASuiteRepoWithNothingToRunOnPushIsDeliveredAtMerge(t *testing.T) {
 func TestASuiteRepoWithItsOwnReleaseWorkflowWaitsForIt(t *testing.T) {
 	x := newDelivery(t, "o/looper")
 	x.n.Release = records.CheckWaiting
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/looper": {"suites": ["rust"]}}}`
+	x.f.topics = map[string][]string{"o/looper": {"ci-rust"}}
 	x.f.files["o/looper@main:.forgejo/workflows/release.yml"] = "name: Release\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\njobs:\n  x: {}\n"
 	x.look()
 	if x.d.Done || x.d.Targets[0].Released || len(x.f.dispatched) != 0 {
@@ -1055,13 +1068,13 @@ func takingUp(t *testing.T) (*delivery, *forgejo.PR) {
 // A repo on the Go suite (PIPT-12) whose go.mod requires the module takes it up through the
 // suite's take-up, and its push releases the take-up: nothing of its own names either. One
 // whose go.mod requires another module, or that isn't on the Go suite, takes nothing (PIPT-34),
-// nor does one the fleet list marks no-take-up, as pipeline-templates' take-up skips it (AHT-257).
+// nor does one carrying the no-take-up topic, as pipeline-templates' take-up skips it (AHT-257).
 func TestASuiteRepoTakesUpWhatItsGoModRequires(t *testing.T) {
 	x := newDelivery(t, "o/lib")
 	x.release("o/lib", "v0.1.135", "m1", 20, false)
 	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
 	x.f.repos = []string{"o/tools", "o/web", "o/other", "o/kept"}
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tools": {"suites": ["go", "release"]}, "o/web": {"suites": ["web-app"]}, "o/other": {"suites": ["go"]}, "o/kept": {"suites": ["go", "release"], "topics": ["no-take-up"]}}}`
+	x.f.topics = map[string][]string{"o/tools": {"ci-go", "ci-release"}, "o/web": {"ci-web-app"}, "o/other": {"ci-go"}, "o/kept": {"ci-go", "ci-release", "no-take-up"}}
 	x.f.files["o/kept@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
 	x.f.files["o/web@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
 	x.f.files["o/other@main:go.mod"] = "require example.com/o/libx v0.1.1\n"
@@ -1098,7 +1111,7 @@ func TestASuiteRepoBumpAlreadyOnMainStartsItsPublishingSuite(t *testing.T) {
 	x.release("o/lib", "v0.1.135", "m1", 20, false)
 	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
 	x.f.repos = []string{"o/tools"}
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tools": {"suites": ["go", "release"]}}}`
+	x.f.topics = map[string][]string{"o/tools": {"ci-go", "ci-release"}}
 	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.135\n"
 	x.look()
 	if strings.Join(x.f.dispatched, "|") != "o/tools release/ci.yml main" {
@@ -1116,7 +1129,7 @@ func TestASuiteRepoThatTookItUpBeforeTheLookAndPublishesNothingIsDelivered(t *te
 	x.release("o/lib", "v0.1.71", "m1", 20, false)
 	x.f.files["o/lib@v0.1.71:go.mod"] = "module example.com/o/lib\n"
 	x.f.repos = []string{"o/emoji"}
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/emoji": {"suites": ["go"]}}}`
+	x.f.topics = map[string][]string{"o/emoji": {"ci-go"}}
 	x.f.files["o/emoji@main:go.mod"] = "require example.com/o/lib v0.1.71 // indirect\n"
 	x.look()
 	if len(x.d.Targets) != 2 || x.d.Targets[1].Repo != "o/emoji" {
@@ -1147,7 +1160,7 @@ func TestASuiteRepoThatTookItUpBeforeTheLookReleasesByItsOwnWorkflow(t *testing.
 			x.release("o/lib", "v0.1.71", "m1", 20, false)
 			x.f.files["o/lib@v0.1.71:go.mod"] = "module example.com/o/lib\n"
 			x.f.repos = []string{"o/emoji"}
-			x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/emoji": {"suites": ["go"]}}}`
+			x.f.topics = map[string][]string{"o/emoji": {"ci-go"}}
 			x.f.files["o/emoji@main:go.mod"] = "require example.com/o/lib v0.1.71\n"
 			x.f.files["o/emoji@main:.forgejo/workflows/release.yml"] = tc.workflow
 			x.look()
@@ -1374,7 +1387,7 @@ func TestTheFailedRunDecidesARerunNotTheRecordedReleaseState(t *testing.T) {
 // at's README PR merged while v0.1.11 was unusable, signed without its tag (PIPT-37).
 func TestAPassedRunThatReleasedNothingIsStartedOnTheSessionsWord(t *testing.T) {
 	x := newDelivery(t, "o/at")
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/at": {"suites": ["powershell", "release"]}}}`
+	x.f.topics = map[string][]string{"o/at": {"ci-powershell", "ci-release"}}
 	x.n.Release = records.CheckPassed
 	x.f.statuses["m1"] = []forgejo.Status{runStatus("Suite release / scope (push)", "success", 801)}
 	x.now += 60
@@ -1401,7 +1414,7 @@ func TestNothingIsStartedForARunStillGoingOrNoRun(t *testing.T) {
 		"no run":      nil,
 	} {
 		x := newDelivery(t, "o/at")
-		x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/at": {"suites": ["release"]}}}`
+		x.f.topics = map[string][]string{"o/at": {"ci-release"}}
 		x.f.statuses["m1"] = statuses
 		if ran, err := x.rerun("flake"); err == nil || len(ran) != 0 || len(x.f.dispatched) != 0 {
 			t.Errorf("%s: %q %v %v", name, ran, err, x.f.dispatched)
@@ -1446,18 +1459,18 @@ func TestADraftReleaseWhoseRunFailedIsTold(t *testing.T) {
 func TestATakeUpWhereNothingRunsOnAPushIsDeliveredAtItsMerge(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		suites    string
+		topics    []string
 		delivered bool
 	}{
-		{"nothing runs on a push", `["go"], "topics": ["go-test-windows"]`, true},
-		{"a push releases", `["go", "release"]`, false},
+		{"nothing runs on a push", []string{"ci-go", "go-test-windows"}, true},
+		{"a push releases", []string{"ci-go", "ci-release"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x := newDelivery(t, "o/lib")
 			x.release("o/lib", "v0.1.135", "m1", 20, false)
 			x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
 			x.f.repos = []string{"o/emoji"}
-			x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/emoji": {"suites": ` + tc.suites + `}}}`
+			x.f.topics = map[string][]string{"o/emoji": tc.topics}
 			x.f.files["o/emoji@main:.forgejo/workflows/dispatch.yml"] = "      modules: example.com/o/lib\n"
 			x.f.files["o/emoji@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
 			x.look()
@@ -1681,7 +1694,7 @@ func TestPCReportOfReadsAtUpdatesWord(t *testing.T) {
 // old topic delivers nothing (AHT-231).
 func TestAnAppReleaseSaysItRunsAtUpdateOnEveryPC(t *testing.T) {
 	x := newDelivery(t, "o/tool")
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tool": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"o/tool": {"ci-go", "ci-release", "app", "release-go"}}
 	x.n.Release = records.CheckRunning
 	x.look()
 	if does := x.d.Targets[0].Does(); !strings.HasPrefix(does, "the release run on tool's main publishes its release, then runs at-update on every home PC its at-app.json targets") {
@@ -1690,10 +1703,10 @@ func TestAnAppReleaseSaysItRunsAtUpdateOnEveryPC(t *testing.T) {
 	if !x.d.Targets[0].Delivers || x.d.Targets[0].Job != records.JobDeliver {
 		t.Fatalf("%+v", x.d.Targets[0])
 	}
-	for topics, want := range map[string]string{`["app"]`: records.JobDeliver, `["home-sync"]`: "", `["app", "home-sync"]`: records.JobDeliver,
-		`["release-go"]`: "", `["app", "release-module"]`: "", `["home-sync", "release-module"]`: ""} {
+	for topics, want := range map[string]string{"app": records.JobDeliver, "home-sync": "", "app home-sync": records.JobDeliver,
+		"release-go": "", "app release-module": "", "home-sync release-module": ""} {
 		x := newDelivery(t, "o/tool")
-		x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tool": {"suites": ["go", "release"], "topics": ` + topics + `}}}`
+		x.f.topics = map[string][]string{"o/tool": append([]string{"ci-go", "ci-release"}, strings.Fields(topics)...)}
 		x.n.Release = records.CheckRunning
 		x.look()
 		if got := x.d.Targets[0]; got.Job != want || got.Delivers != (want != "") {
@@ -1731,7 +1744,7 @@ func (f *forge) JobLog(_ string, id, _ int64) ([]byte, error) {
 // suite's skipped pcs job shares with it (SES-318).
 func TestAnInstallEndsWithTheReleaseRunsDelivery(t *testing.T) {
 	x := newDelivery(t, "o/tool")
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tool": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"o/tool": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files["romaine-life/shell-config-profile-home@main:machine/state.json"] = `{"machines": {"nelsonpc": {}, "nelsonlaptop": {}, "treadmill": {}, "upstairspc": {}}}`
 	x.f.files["o/tool@v1.0.4:at-app.json"] = `{"schema": 1, "apps": {"tool": {"assets": {"tool.exe": "tool.exe"}, "entry": "tool.exe", "targets": ["nelsonpc", "nelsonlaptop", "treadmill"]}}}`
 	x.f.files["romaine-life/pipeline-templates@main:home-sync/checked-out.json"] = `[]`
@@ -1807,7 +1820,7 @@ func TestAnInstallEndsWithTheReleaseRunsDelivery(t *testing.T) {
 // the log of the job that ran, not the skipped one's.
 func TestADeliveryIsReadFromTheJobThatRan(t *testing.T) {
 	x := newDelivery(t, "o/tool")
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"o/tool": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"o/tool": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files["romaine-life/shell-config-profile-home@main:machine/state.json"] = `{"machines": {"nelsonpc": {}, "treadmill": {}, "upstairspc": {}}}`
 	x.f.files["romaine-life/pipeline-templates@main:home-sync/checked-out.json"] = `[]`
 	x.f.tags["o/tool"] = []forgejo.Tag{{Name: "v1.0.4"}}
@@ -1875,34 +1888,5 @@ func TestGaveUpIsOnlyTheJobsOwnWord(t *testing.T) {
 		if gaveUp(line) != want {
 			t.Errorf("gaveUp(%q) != %v", line, want)
 		}
-	}
-}
-
-// A module the fleet list holds while its repo is taken apart (PIPT-71) is taken up
-// nowhere, even where a go.mod requires it, so its release starts no take-up; and a
-// delivery already waiting on a take-up of one stops waiting and no longer lists it, so
-// its late notice clears.
-func TestAHeldModuleIsTakenUpNowhere(t *testing.T) {
-	x := newDelivery(t, "o/lib")
-	x.release("o/lib", "v0.1.135", "m1", 20, false)
-	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
-	x.f.repos = []string{"o/tools"}
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"heldModules": ["example.com/o/lib"], "repos": {"o/tools": {"suites": ["go", "release"]}}}`
-	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
-	x.look()
-	if len(x.d.Targets) != 1 || len(x.f.dispatched) != 0 {
-		t.Fatalf("targets %+v, dispatched %q", x.d.Targets, x.f.dispatched)
-	}
-
-	y := newDelivery(t, "o/lib")
-	y.f.files[suitesRepo+"@main:fleet.json"] = `{"heldModules": ["example.com/o/held"], "repos": {"o/magnet": {"suites": ["go", "release"]}}}`
-	y.d = records.Delivery{Targets: []records.Target{
-		{Repo: "o/lib", Since: 1, Released: true, Followed: true, Deployed: true, Applied: true, Done: true},
-		{Repo: "o/magnet", Needs: "example.com/o/held v1.0.572", ModPath: ".", Since: merged},
-	}}
-	y.now = merged + 3600
-	y.look()
-	if len(y.d.Targets) != 1 || y.d.Targets[0].Repo != "o/lib" || !y.d.Done || len(y.f.dispatched) != 0 {
-		t.Fatalf("done %v, targets %+v, dispatched %q", y.d.Done, y.d.Targets, y.f.dispatched)
 	}
 }

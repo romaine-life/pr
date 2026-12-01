@@ -23,8 +23,9 @@ import (
 // repo's release that holds the merge commit, then each repo whose dependency bump
 // names a module released on the way, bumped to it and released (AHT-69), and then run
 // by every Argo CD app on the home cluster built from it (AGENT-234), and applied by
-// whatever applies it where it runs, as its fleet entry says: homesvc on the NAS (AHT-177),
-// or another service by its activity source, avatars/home for avatar-pack (AVATARS-6). A repo whose
+// whatever applies it where it runs, as its topics on Forgejo say: homesvc on the NAS for
+// the nas topic (AHT-177), or another service by its activity source, applier-avatars.home
+// for avatar-pack's avatars/home (AVATARS-6). A repo whose
 // merge runs all pass without releasing it, and with no release to start, doesn't
 // release: it is reached when they pass (AHT-71), as is one whose release run passes
 // without releasing it (AGT-20). Whatever an
@@ -41,7 +42,10 @@ type Forge interface {
 	After(repo, ref, sha string) ([]forgejo.Commit, error)
 	File(repo, ref, path string) ([]byte, error)
 	ReleaseFile(repo, tag, name string) ([]byte, error)
-	Repos(owner string) ([]string, error)
+	// Repos is an owner's repos that aren't archived, each with its topics.
+	Repos(owner string) ([]forgejo.Repo, error)
+	// Topics is a repo's topics; ErrNotFound when Forgejo has no such repo.
+	Topics(repo string) ([]string, error)
 	DefaultBranch(repo string) (string, error)
 	Dispatch(repo, workflow, ref string) error
 	Runs(repo, workflow string, since time.Time) ([]forgejo.WorkflowRun, error)
@@ -108,86 +112,88 @@ const (
 	bumpWorkflow    = "dispatch.yml"
 	workflowDir     = ".forgejo/workflows/"
 	// A repo on pipeline-templates' suites (PIPT-12) keeps no workflows of its own: its
-	// entry in the fleet list names its suites, and Forgejo runs them from there as
+	// ci-<suite> topics name its suites, and Forgejo runs them from there as
 	// <suite>/<file>. Its take-up is the Go suite's, of the modules its go.mod requires.
 	suitesRepo = "romaine-life/pipeline-templates"
-	fleetFile  = "fleet.json"
 	suiteBump  = "go/dependencies.yml"
 	// defaultSuitePush is the default suite's run on a push, which holds the home PCs'
 	// home-sync run for a repo with the home-sync-push topic (PIPT-85).
 	defaultSuitePush = "default/ci.yml"
 )
 
-// fleetEntry is the part of a fleet list entry strip-owner reads. NAS says homesvc on
-// the NAS pulls the repo's main and applies it there (AHT-177); Applier names, by its
-// activity source, another service that applies the repo and reports so (AVATARS-6).
-type fleetEntry struct {
-	Suites  []string `json:"suites"`
-	Topics  []string `json:"topics"`
-	NAS     bool     `json:"nas"`
-	Applier string   `json:"applier"`
+// Topics a repo carries on Forgejo that strip-owner reads (PIPT-78): the repo's own
+// state, which the repos' list sets, never the list itself.
+const (
+	// suiteTopic prefixes a suite the repo is on: ci-go is the go suite.
+	suiteTopic = "ci-"
+	// nasTopic says homesvc on the NAS pulls the repo's main and applies it (AHT-177).
+	nasTopic = "nas"
+	// applierTopic prefixes another service that applies the repo and reports so, by
+	// its activity source with the slash a dot, as topics can't hold one:
+	// applier-avatars.home is avatars/home (AVATARS-6).
+	applierTopic = "applier-"
+)
+
+// repoTopics is what a repo's topics say: its suites, its other topics, and what applies
+// it where it runs.
+type repoTopics struct {
+	Suites  []string
+	Topics  []string
+	NAS     bool
+	Applier string
+}
+
+// readTopics sorts a repo's topics into what they say.
+func readTopics(topics []string) repoTopics {
+	var e repoTopics
+	for _, t := range topics {
+		if suite, ok := strings.CutPrefix(t, suiteTopic); ok {
+			e.Suites = append(e.Suites, suite)
+			continue
+		}
+		e.Topics = append(e.Topics, t)
+		if t == nasTopic {
+			e.NAS = true
+		} else if source, ok := strings.CutPrefix(t, applierTopic); ok {
+			if service, where, ok := strings.Cut(source, "."); ok && e.Applier == "" {
+				e.Applier = service + "/" + where
+			}
+		}
+	}
+	return e
 }
 
 // deliveryJob is the job of the repo's release run that delivers it to the home PCs, ""
 // where the run delivers to none: on the release suite, which a module's release doesn't
 // run, the app topic's deliver, defined in the suite itself, where each PC's at-update
 // installs it (pipeline-templates' suites/topics.mjs and suites/release/plan.mjs, AHT-231).
-func (e fleetEntry) deliveryJob() string {
+func (e repoTopics) deliveryJob() string {
 	if !slices.Contains(e.Suites, "release") || slices.Contains(e.Topics, "release-module") || !slices.Contains(e.Topics, "app") {
 		return ""
 	}
 	return records.JobDeliver
 }
 
-// fleet is the suites' fleet list, by owner/repo; none where Forgejo has no
-// pipeline-templates.
-func (l Look) fleet() (map[string]fleetEntry, error) {
-	list, err := l.fleetList()
-	return list.Repos, err
-}
-
-// fleetList is the fleet list: its repos' entries, and the modules no take-up takes while
-// their repos are taken apart (PIPT-71), which the suites' take-up holds too.
-type fleetList struct {
-	Repos       map[string]fleetEntry `json:"repos"`
-	HeldModules []string              `json:"heldModules"`
-}
-
-func (l Look) fleetList() (fleetList, error) {
-	data, err := l.Forge.File(suitesRepo, "main", fleetFile)
+// suites is what repo's topics say, and whether it is on the suites: has a ci- topic.
+// A repo Forgejo doesn't have is on none.
+func (l Look) suites(repo string) (repoTopics, bool, error) {
+	topics, err := l.Forge.Topics(repo)
 	if errors.Is(err, forgejo.ErrNotFound) {
-		return fleetList{}, nil
+		return repoTopics{}, false, nil
 	}
 	if err != nil {
-		return fleetList{}, err
+		return repoTopics{}, false, err
 	}
-	var list fleetList
-	if err := json.Unmarshal(data, &list); err != nil {
-		return fleetList{}, fmt.Errorf("%s's %s: %w", suitesRepo, fleetFile, err)
-	}
-	return list, nil
-}
-
-// heldTake says whether a downstream target waits on a take-up of a held module, which
-// no take-up will now make (PIPT-71): its Needs is "<module> <version>".
-func heldTake(t records.Target, held []string) bool {
-	module, _, _ := strings.Cut(t.Needs, " ")
-	return t.Needs != "" && slices.Contains(held, module)
-}
-
-// suites is repo's fleet entry, and whether it has one.
-func (l Look) suites(repo string) (fleetEntry, bool, error) {
-	list, err := l.fleet()
-	e, ok := list[repo]
-	return e, ok, err
+	e := readTopics(topics)
+	return e, len(e.Suites) > 0, nil
 }
 
 // pushSuites are the suites that run on a push of the default branch: the ones that
 // publish, apply or release. The rest check pull requests only.
 var pushSuites = []string{"release", "cluster-service", "web-app", "tofu", "docs"}
 
-// pushes says whether any of a fleet repo's suites is one of pushSuites.
-func (e fleetEntry) pushes() bool {
+// pushes says whether any of a repo's suites is one of pushSuites.
+func (e repoTopics) pushes() bool {
 	for _, suite := range e.Suites {
 		if slices.Contains(pushSuites, suite) {
 			return true
@@ -210,9 +216,9 @@ func MainOnly(c records.Check) bool {
 	return false
 }
 
-// publisher is the suite workflow that releases a fleet repo on a push of its default
-// branch, "" where none does.
-func (e fleetEntry) publisher() string {
+// publisher is the suite workflow that releases a repo on the suites on a push of its
+// default branch, "" where none does.
+func (e repoTopics) publisher() string {
 	for _, suite := range []string{"release", "cluster-service", "web-app"} {
 		if slices.Contains(e.Suites, suite) {
 			return suite + "/ci.yml"
@@ -276,24 +282,9 @@ func (l Look) Advance(n records.Note, d records.Delivery) (records.Delivery, str
 		t.Steps = append(t.Steps, records.StepDone{Stage: stage, At: now, Took: took})
 		t.Since = now
 	}
-	var held []string
-	if slices.ContainsFunc(d.Targets, func(t records.Target) bool { return !t.Done && !t.Released && t.Needs != "" }) {
-		list, err := l.fleetList()
-		if err != nil {
-			return d, "", nil, err
-		}
-		held = list.HeldModules
-	}
 	for i := 0; i < len(d.Targets); i++ {
 		t := d.Targets[i]
 		if t.Done {
-			continue
-		}
-		// A take-up of a held module never comes, so the delivery stops waiting for it
-		// and doesn't list it (PIPT-71).
-		if !t.Released && heldTake(t, held) {
-			d.Targets = slices.Delete(d.Targets, i, i+1)
-			i--
 			continue
 		}
 		if !t.Released {
@@ -1323,7 +1314,7 @@ const (
 )
 
 // nasApplier is homesvc on the NAS, which applies each push to the default branch of a
-// repo whose fleet entry says "nas": true (AHT-177).
+// repo carrying the nas topic (AHT-177).
 const nasApplier = "homesvc/nas"
 
 // homesvcRepo is homesvc's own repo: homesvc updates itself on the NAS from its release,
@@ -1332,9 +1323,10 @@ const nasApplier = "homesvc/nas"
 const homesvcRepo = "romaine-life/homesvc"
 
 // applierOf is what applies repo where it runs, "" for nothing: homesvc on the NAS for a
-// fleet entry saying "nas": true and for homesvc's own repo, else the source the entry's
-// applier names (avatars/home for avatar-pack, AVATARS-6). onRelease says it applies the
-// repo's releases, not each push: homesvc's own repo, and any repo on the release suite.
+// repo carrying the nas topic and for homesvc's own repo, else the source its applier-
+// topic names (avatars/home for avatar-pack's applier-avatars.home, AVATARS-6). onRelease
+// says it applies the repo's releases, not each push: homesvc's own repo, and any repo on
+// the release suite.
 func (l Look) applierOf(repo string) (source string, onRelease bool, err error) {
 	if repo == homesvcRepo {
 		return nasApplier, true, nil
@@ -1962,20 +1954,14 @@ func (l Look) takers(repo, gomod, version string, have []records.Target, now int
 	if err != nil {
 		return nil, err
 	}
-	list, err := l.fleetList()
-	if err != nil {
-		return nil, err
-	}
-	if slices.Contains(list.HeldModules, module[1]) {
-		return nil, nil // held while its repo is taken apart: no take-up takes it (PIPT-71)
-	}
-	fleet := list.Repos
 	var out []records.Target
-	for _, taker := range repos {
+	for _, r := range repos {
+		taker := r.FullName
 		if taker == repo || targeted(have, taker) {
 			continue
 		}
-		e, listed := fleet[taker]
+		e := readTopics(r.Topics)
+		listed := len(e.Suites) > 0
 		// A no-take-up repo's requirements move only by hand, as pipeline-templates' own
 		// take-up has it (at-home-tools while it is taken apart, AHT-257).
 		if listed && (!slices.Contains(e.Suites, "go") || slices.Contains(e.Topics, "no-take-up")) {

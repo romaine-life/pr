@@ -9,11 +9,11 @@ import (
 	"forgejo.romaine.life/romaine-life/strip-protocol"
 )
 
-// withFleet gives the delivery appliers that report, with no report yet; fleet is the
-// suites' fleet list.
-func (x *delivery) withFleet(fleet string) {
+// withAppliers gives the delivery appliers that report, with no report yet, and the
+// repos' topics.
+func (x *delivery) withAppliers(topics map[string][]string) {
 	x.reports = map[string][]ApplyReport{}
-	x.f.files[suitesRepo+"@main:fleet.json"] = fleet
+	x.f.topics = topics
 }
 
 // report is source's report of applying repo at commit.
@@ -28,7 +28,7 @@ func (x *delivery) report(source, repo, action, commit, reason string) {
 func TestANASRepoIsDeliveredWhenTheNASAppliesTheChange(t *testing.T) {
 	x := newDelivery(t, "o/backup")
 	x.n.Release = records.CheckWaiting
-	x.withFleet(`{"repos": {"o/backup": {"suites": ["python"], "nas": true}}}`)
+	x.withAppliers(map[string][]string{"o/backup": {"ci-python", "nas"}})
 	x.look()
 	if x.d.Done || x.problem != "" || x.d.Doing(func(string, string) int64 { return 0 }) != "homesvc/nas applying backup" || x.d.Targets[0].Applying != "no word from homesvc/nas since the merge" {
 		t.Fatalf("%+v %q", x.d, x.problem)
@@ -65,7 +65,7 @@ func TestANASRepoIsDeliveredWhenTheNASAppliesTheChange(t *testing.T) {
 // holding it moves the delivery on.
 func TestAFailedNASApplyOfTheChangeIsTold(t *testing.T) {
 	x := newDelivery(t, "o/backup")
-	x.withFleet(`{"repos": {"o/backup": {"suites": ["python"], "nas": true}}}`)
+	x.withAppliers(map[string][]string{"o/backup": {"ci-python", "nas"}})
 	x.report(nasApplier, "o/backup", ReportFailed, "old", "an older failure")
 	x.look()
 	if x.d.Done || x.problem != "" || x.d.Targets[0].Applying != "homesvc/nas failed to apply backup at old, before the change" {
@@ -91,7 +91,7 @@ func TestAFailedNASApplyOfTheChangeIsTold(t *testing.T) {
 
 func TestARepoTheNASDoesNotApplyIsNotHeld(t *testing.T) {
 	x := newDelivery(t, "o/lab")
-	x.withFleet(`{"repos": {"o/lab": {"suites": ["python"]}}}`)
+	x.withAppliers(map[string][]string{"o/lab": {"ci-python"}})
 	x.report(nasApplier, "o/lab", ReportFailed, "m1", "not ours to wait on")
 	x.look()
 	if !x.d.Done || x.problem != "" || x.d.Targets[0].Applier != "" || len(x.d.Targets[0].Steps) != 1 {
@@ -134,7 +134,7 @@ func TestHomesvcWaitsForTheNASBeforeItsInstall(t *testing.T) {
 // is late the strip shows it, waking nobody (AGT-83).
 func TestANASThatCannotBeReadIsLateOnTheStrip(t *testing.T) {
 	x := newDelivery(t, "o/backup")
-	x.withFleet(`{"repos": {"o/backup": {"suites": ["python"], "nas": true}}}`)
+	x.withAppliers(map[string][]string{"o/backup": {"ci-python", "nas"}})
 	x.reportErr = errors.New("strip-owner can't read homesvc/nas's reports on ntfy's activity topic: replay answered 401 Unauthorized")
 	x.look()
 	if x.d.Done || x.problem != "" {
@@ -154,9 +154,9 @@ func TestANASThatCannotBeReadIsLateOnTheStrip(t *testing.T) {
 // avatar-pack's way (AVATARS-6): its merge releases it, and home's avatars service loads
 // each release and reports as avatars/home, so the release is delivered once avatars/home
 // says it applied the release's commit; the post names the release and the applier.
-func TestAReleasedRepoWaitsForTheApplierItsFleetEntryNames(t *testing.T) {
+func TestAReleasedRepoWaitsForTheApplierItsTopicNames(t *testing.T) {
 	x := newDelivery(t, "o/avatar-pack")
-	x.withFleet(`{"repos": {"o/avatar-pack": {"suites": ["go", "release"], "topics": ["release-module"], "applier": "avatars/home"}}}`)
+	x.withAppliers(map[string][]string{"o/avatar-pack": {"ci-go", "ci-release", "release-module", "applier-avatars.home"}})
 	x.release("o/avatar-pack", "v0.1.1", "m1", 30, false)
 	x.now += 60
 	x.look()
@@ -191,7 +191,7 @@ func TestAReleasedRepoWaitsForTheApplierItsFleetEntryNames(t *testing.T) {
 func TestAMergeThatReleasedNothingWaitsForNoReleaseApplier(t *testing.T) {
 	x := newDelivery(t, "o/avatar-pack")
 	x.n.Release = records.CheckPassed
-	x.withFleet(`{"repos": {"o/avatar-pack": {"suites": ["go", "release"], "applier": "avatars/home"}}}`)
+	x.withAppliers(map[string][]string{"o/avatar-pack": {"ci-go", "ci-release", "applier-avatars.home"}})
 	x.look()
 	if !x.d.Done || x.problem != "" || x.d.Targets[0].Applier != "" {
 		t.Fatalf("%+v %q", x.d, x.problem)

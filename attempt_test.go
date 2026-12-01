@@ -81,7 +81,7 @@ func TestADeliveryIsJudgedByItsLatestAttempt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			x := newDelivery(t, repo)
 			x.n.Number, x.n.Merge = 679, commit
-			x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"romaine-life/at-home-tools": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+			x.f.topics = map[string][]string{"romaine-life/at-home-tools": {"ci-go", "ci-release", "app", "release-go"}}
 			x.f.files[homeRepo+"@main:"+homeState] = homePCs
 			x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 			x.f.files[repo+"@"+tag+":at-app.json"] = `{"schema": 1, "apps": {"at-home-tools": {"assets": {"claude-pane.exe": "claude-pane.exe"}, "entry": "claude-pane.exe"}}}`
@@ -168,7 +168,7 @@ func TestALatestAttemptsOwnFailureIsTold(t *testing.T) {
 	const repo, commit, tag = "romaine-life/at-home-tools", "c99f3ebe4d87596cccd0c4cfc0901c33a4065721", "v1.0.592"
 	x := newDelivery(t, repo)
 	x.n.Number, x.n.Merge = 679, commit
-	x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"romaine-life/at-home-tools": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+	x.f.topics = map[string][]string{"romaine-life/at-home-tools": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.files[repo+"@"+tag+":at-app.json"] = `{"schema": 1, "apps": {"at-home-tools": {"entry": "claude-pane.exe"}}}`
@@ -217,7 +217,7 @@ func TestAFirstReleaseEveryPCRefusedIsNotComplete(t *testing.T) {
 		t.Run(c.repo, func(t *testing.T) {
 			x := newDelivery(t, c.repo)
 			x.n.Merge = c.commit
-			x.f.files[suitesRepo+"@main:fleet.json"] = `{"repos": {"` + c.repo + `": {"suites": ["go", "release"], "topics": ["app", "release-go"]}}}`
+			x.f.topics = map[string][]string{c.repo: {"ci-go", "ci-release", "app", "release-go"}}
 			x.f.files[homeRepo+"@main:"+homeState] = homePCs
 			x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 			x.f.files[c.repo+"@v0.1.0:at-app.json"] = c.manifest

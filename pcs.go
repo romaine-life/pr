@@ -140,7 +140,7 @@ func PCReportOf(source, machine, action, typ, name, to, reason string, at int64,
 }
 
 // deliveryJob is the job among a run's that delivers t's release to the home PCs, by the
-// name its fleet entry gives it (fleetEntry.deliveryJob), the release suite's deliver.
+// name its topics give it (repoTopics.deliveryJob), the release suite's deliver.
 // A skipped job of the name ran nothing, so it is never the one: two jobs can share a
 // commit status, which is why the job is read here and not from the commit's statuses
 // (SES-318: a passed delivery read as "install failed" on every PC).
