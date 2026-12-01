@@ -10,6 +10,7 @@ require (
 	forgejo.romaine.life/romaine-life/strip-protocol v0.1.4
 	forgejo.romaine.life/romaine-life/strip-store v0.1.6
 	github.com/romaine-life/logline v0.1.6
+	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

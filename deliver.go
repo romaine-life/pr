@@ -16,6 +16,7 @@ import (
 	"forgejo.romaine.life/romaine-life/cluster"
 	"forgejo.romaine.life/romaine-life/forgejo-api"
 	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"golang.org/x/mod/semver"
 )
 
 // A merged PR is delivered when every repo it has to reach has a published release
@@ -30,9 +31,11 @@ import (
 // release: it is reached when they pass (AHT-71), as is one whose release run passes
 // without releasing it (AGT-20). Whatever an
 // agent used to start by hand, strip-owner starts: a release workflow that only runs
-// when dispatched, and each downstream repo's dependency bump. Both are safe to start
-// twice: a release workflow reuses a tag already at its branch's head, and a bump with
-// nothing to bump changes nothing.
+// when dispatched, and the dependency bump of each downstream repo off pipeline-templates'
+// suites. Both are safe to start twice: a release workflow reuses a tag already at its
+// branch's head, and a bump with nothing to bump changes nothing. A downstream repo on the
+// suites gets its bump from merge-queue, which writes it onto its main once the release it
+// takes is tagged (MQ-8), so strip-owner starts nothing for it and waits for its main.
 
 // Forge is what following a delivery reads and starts on Forgejo.
 type Forge interface {
@@ -60,8 +63,9 @@ type Forge interface {
 	Cancel(repo string, id int64) error
 	Workflows(repo, ref string) ([]string, error)
 	PRByHead(repo, head string) (*forgejo.PR, error)
-	OpenTakeUp(repo string) (*forgejo.PR, error)
 	PR(repo string, n int) (*forgejo.PR, error)
+	// Comments is a PR's conversation comments, oldest first.
+	Comments(repo string, n int) ([]forgejo.Comment, error)
 	Statuses(repo, sha string) ([]forgejo.Status, error)
 	BlocksOutdated(repo, branch string) (bool, error)
 	Behind(repo, base, head string) (int, error)
@@ -113,9 +117,13 @@ const (
 	workflowDir     = ".forgejo/workflows/"
 	// A repo on pipeline-templates' suites (PIPT-12) keeps no workflows of its own: its
 	// ci-<suite> topics name its suites, and Forgejo runs them from there as
-	// <suite>/<file>. Its take-up is the Go suite's, of the modules its go.mod requires.
+	// <suite>/<file>. It takes up the modules its go.mod requires by merge-queue's bump on
+	// its main (MQ-8), which strip-owner starts nothing for.
 	suitesRepo = "romaine-life/pipeline-templates"
-	suiteBump  = "go/dependencies.yml"
+	// oldSuiteBump is the Go suite's take-up workflow, which strip-owner started before
+	// merge-queue wrote the bumps: a target still recorded as following one is waited for
+	// on its main like any other on the suites.
+	oldSuiteBump = "go/dependencies.yml"
 	// defaultSuitePush is the default suite's run on a push, which holds the home PCs'
 	// home-sync run for a repo with the home-sync-push topic (PIPT-85).
 	defaultSuitePush = "default/ci.yml"
@@ -227,24 +235,6 @@ func (e repoTopics) publisher() string {
 	return ""
 }
 
-// bumpOf is the workflow that takes a module up in repo.
-func (l Look) bumpOf(repo string) (string, error) {
-	_, listed, err := l.suites(repo)
-	if listed {
-		return suiteBump, err
-	}
-	return bumpWorkflow, err
-}
-
-// releaseOf is the workflow that releases what repo's main carries.
-func (l Look) releaseOf(repo string) (string, error) {
-	e, listed, err := l.suites(repo)
-	if listed {
-		return e.publisher(), err
-	}
-	return releaseWorkflow, err
-}
-
 // LateAfter is how long past its usual time a step may take before the strip shows it
 // late. A run that never ends sends nothing, so only time can tell (AGENT-226).
 func LateAfter(usual int64) int64 {
@@ -302,13 +292,16 @@ func (l Look) Advance(n records.Note, d records.Delivery) (records.Delivery, str
 				return d, "", nil, err
 			}
 			if problem != "" {
-				problems = append(problems, records.WithClaude(problem, t.Facts()...))
+				problems = append(problems, records.WithClaude(problem, facts(t, listed)...))
 			}
 			if t.Released {
-				// A downstream repo that already carried it took no time of ours.
-				// A run that released nothing gives no release time.
+				// A downstream repo off the suites that already carried it took no time of
+				// ours. One on the suites waits for merge-queue's bump, which comes after the
+				// release that listed it, so its wait to a release is the step's; settled on
+				// the look that listed it, it took none. A run that released nothing, or a
+				// take-up nothing released, gives no release time.
 				_, stage := d.Targets[i].Step()
-				finish(&t, stage, (t.Needs == "" || t.Started > 0) && t.Unreleased == "")
+				finish(&t, stage, (t.Needs == "" || t.Started > 0 || listed && t.Tag != "") && t.Unreleased == "")
 			}
 		}
 		if t.Released && !t.Followed {
@@ -479,6 +472,11 @@ func (l Look) release(n records.Note, t *records.Target, now int64) (string, err
 	if err != nil {
 		return "", err
 	}
+	if t.Run == oldSuiteBump {
+		// Started before merge-queue wrote the bumps: its take-up PR, once merged, put the
+		// module on main as merge-queue's bump does, and main is what is waited for now.
+		t.Started, t.Run, t.Retried, t.Retook, t.Updated = 0, "", "", "", ""
+	}
 	if t.Started > 0 {
 		return l.started(n, t, branch, module, version, now)
 	}
@@ -541,40 +539,28 @@ func (l Look) release(n records.Note, t *records.Target, now int64) (string, err
 	start := ""
 	switch {
 	case module != "":
-		bump, err := l.bumpOf(t.Repo)
+		_, listed, err := l.suites(t.Repo)
 		if err != nil {
 			return "", err
 		}
-		start = bump
-		if onMain, err := l.carries(t.Repo, branch, t.ModPath, module, version); err != nil {
+		onMain, err := l.carries(t.Repo, branch, t.ModPath, module, version)
+		if err != nil {
 			return "", err
-		} else if onMain {
+		}
+		if listed {
+			// A repo on the suites takes the module up by merge-queue's bump, one commit
+			// on its main (MQ-8), or before that by a take-up PR landing there: either way
+			// main's go.mod requiring it is the take-up, read on each look, which a push to
+			// main brings. It then settles as a take-up off the suites does once merged.
+			if onMain {
+				return l.tookUp(n, t, branch, "", now)
+			}
+			return l.bumpRefused(n, *t, branch, module, version)
+		}
+		start = bumpWorkflow
+		if onMain {
 			// The bump is in; only its release is missing.
-			if start, err = l.releaseOf(t.Repo); err != nil {
-				return "", err
-			}
-			if start == "" {
-				// A repo on the suites none of which publishes. The take-up landed before
-				// this look, by a take-up strip-owner didn't start (another delivery's, a
-				// person's), so started never sees it pass and settle it, and the target
-				// waited for good (fzt-emoji taking auth v0.1.71, AGT-66). It settles as
-				// started does: a release workflow of its own that only runs when started
-				// is started; one a push runs released the take-up, which each look reads
-				// above; and with none, main carrying it is the delivery.
-				hand, err := l.handRun(t.Repo, branch)
-				if err != nil {
-					return "", err
-				}
-				if hand {
-					start = releaseWorkflow
-				} else {
-					_, pushes, err := l.pushWorkflow(t.Repo, branch)
-					if err == nil && !pushes {
-						t.Released, t.Followed = true, true
-					}
-					return "", err
-				}
-			}
+			start = releaseWorkflow
 		} else if copied, missing, err := l.copied(module, version); err != nil || !copied {
 			if missing != "" {
 				return records.NewNotice("Forgejo copy missing", n.Title, n.URL).
@@ -1557,7 +1543,7 @@ func (l Look) started(n records.Note, t *records.Target, branch, module, version
 			Row("cancelled", records.Link("run", run.HTMLURL)).
 			String(), nil
 	case "success":
-		if t.Run != bumpWorkflow && t.Run != suiteBump {
+		if t.Run != bumpWorkflow {
 			if module != "" {
 				return "", nil
 			}
@@ -1570,29 +1556,105 @@ func (l Look) started(n records.Note, t *records.Target, branch, module, version
 		if !onMain {
 			return l.takeUp(n, t, run, branch, now)
 		}
-		handRun, err := l.handRun(t.Repo, branch)
-		if err != nil {
-			return "", err
-		}
-		if !handRun {
-			// Nothing to start by hand. Where a push to main runs a workflow, it releases
-			// the take-up, which each look reads (release). Where none runs, nothing ever
-			// will on the take-up's merge: it is the delivery, with nothing to release or
-			// install (fzt-emoji, on the go suite alone with no workflow of its own, FORGEJO-56).
-			_, pushes, err := l.pushWorkflow(t.Repo, branch)
-			if err == nil && !pushes {
-				// Released nothing, as a release run that passed without a release: no
-				// release time for "usual", and the delivered post names the take-up's run.
-				t.Released, t.Followed, t.Unreleased = true, true, run.HTMLURL
-			}
-			return "", err
-		}
-		if err := l.Forge.Dispatch(t.Repo, releaseWorkflow, branch); err != nil {
-			return couldntStart(n, t.Repo, releaseWorkflow, err), nil
-		}
-		t.Started, t.Run, t.Retried = now, releaseWorkflow, ""
+		return l.tookUp(n, t, branch, run.HTMLURL, now)
 	}
 	return "", nil
+}
+
+// tookUp settles a target whose main carries the module, once its take-up landed. A
+// release workflow of its own that only runs when started is started. Otherwise, where a
+// push to main runs a workflow, it releases the take-up, which each look reads (release);
+// where none runs, nothing ever will on the take-up: it is the delivery, with nothing to
+// release or install (fzt-emoji, on the go suite alone with no workflow of its own,
+// AGT-66, FORGEJO-56). unreleased is the take-up run strip-owner started, which the
+// delivered post then names as releasing nothing, as a release run that passed without a
+// release; "" where none was ours.
+func (l Look) tookUp(n records.Note, t *records.Target, branch, unreleased string, now int64) (string, error) {
+	handRun, err := l.handRun(t.Repo, branch)
+	if err != nil {
+		return "", err
+	}
+	if !handRun {
+		_, pushes, err := l.pushWorkflow(t.Repo, branch)
+		if err == nil && !pushes {
+			t.Released, t.Followed, t.Unreleased = true, true, unreleased
+		}
+		return "", err
+	}
+	if err := l.Forge.Dispatch(t.Repo, releaseWorkflow, branch); err != nil {
+		return couldntStart(n, t.Repo, releaseWorkflow, err), nil
+	}
+	t.Started, t.Run, t.Retried = now, releaseWorkflow, ""
+	return "", nil
+}
+
+// mergeQueueUser is the Forgejo user merge-queue writes as: its bump commits and its
+// comments.
+const mergeQueueUser = "merge-queue"
+
+// bumpRefused is what a target on the suites hears while its main doesn't carry the
+// module: nothing, until merge-queue says on the PR it landed that it couldn't write the
+// repo's bump, naming the repo and why (merge-queue's landing.go, fail). It writes none
+// for that landing after, so the target waits for a fix in a PR of the repo's own putting
+// the module on main, as after a take-up PR that failed, and its session hears why once.
+// A change merge-queue didn't land (a commit, a GitHub PR) has no such word.
+func (l Look) bumpRefused(n records.Note, t records.Target, branch, module, version string) (string, error) {
+	if n.Host != forgejo.Host || n.Commit() {
+		return "", nil
+	}
+	comments, err := l.Forge.Comments(n.Repo, n.Number)
+	if err != nil {
+		return "", err
+	}
+	prefix := mergeQueueUser + " couldn't write " + t.Repo + "'s dependency bump for this change, so it doesn't take it yet: "
+	why, refused := "", false
+	for _, c := range comments {
+		if rest, ok := strings.CutPrefix(c.Body, prefix); ok && c.User.Login == mergeQueueUser {
+			why, refused = rest, true
+		}
+	}
+	if !refused {
+		return "", nil
+	}
+	name, wants := path.Base(t.Repo), path.Base(module)+" "+shownVersion(version)
+	return records.NewNotice("Dependency bump failed", n.Title, n.URL).
+		Text("repo", name).
+		Text("version", wants).
+		Text("merge-queue", why).
+		Row("waiting for", records.Code(branch)+" of "+name+" requiring "+wants+" or newer").
+		Claude("fix", "a PR of "+name+"'s own moving its go.mod to "+module+" "+version+", for what merge-queue's go command refused").
+		String(), nil
+}
+
+// shownVersion is a version as a notice names it: a commit by its short form.
+func shownVersion(version string) string {
+	if commitTag.MatchString(version) {
+		return short(version)
+	}
+	return version
+}
+
+// facts are the Claude rows a notice about t's current step carries (records' Facts). A
+// target on the suites takes its module up by merge-queue's bump on its main, not by a
+// take-up run's PR, so its take-up step says so.
+func facts(t records.Target, listed bool) [][2]string {
+	rows := t.Facts()
+	if !listed || t.Needs == "" || t.Released {
+		return rows
+	}
+	module, version, _ := strings.Cut(t.Needs, " ")
+	if len(version) == 40 {
+		version = version[:7]
+	}
+	name, wants := path.Base(t.Repo), path.Base(module)+" "+version
+	pr := name + "'s take-up run opens a PR moving its go.mod to " + wants + ", which Forgejo's scheduled merge lands on its main"
+	bump := "merge-queue writes " + name + "'s dependency bump to " + wants + " onto its main as one commit once that release is tagged, " +
+		"or says on the PR it landed why it couldn't; strip-owner reads " + name + "'s main on each look, which a push there brings, " +
+		"until its go.mod requires " + wants + " or newer"
+	for i := range rows {
+		rows[i][1] = strings.Replace(rows[i][1], pr, bump, 1)
+	}
+	return rows
 }
 
 // passed settles a release run strip-owner started that passed. Releases are read again,
@@ -1620,27 +1682,22 @@ func (l Look) passed(n records.Note, t *records.Target, run forgejo.WorkflowRun)
 // Forgejo calls a PR unmergeable while it checks a newly pushed head.
 const conflictSettle = 60
 
-// takeUp follows the PR a take-up run opened, on deps/<run id> (pipeline-templates'
-// take-up template, PIPT-3), until its merge puts the module on main. A failed check is
-// the session's to hear. A conflict with main, which the template's closing of older
-// take-ups leaves only to a change of go.mod on main, is taken up once more, which
-// closes it; a second is the session's. One behind main, where main's protection refuses
-// to merge an outdated branch, is brought level once per head, so Forgejo's scheduled
-// merge, which skips it while it is behind, can land it (FORGEJO-5).
+// takeUp follows the PR the take-up run of a repo off the suites, its own dispatch.yml,
+// opened on deps/<run id> (pipeline-templates' take-up template, PIPT-3), until its merge
+// puts the module on main. A failed check is the session's to hear. A conflict with main,
+// which the template's closing of older take-ups leaves only to a change of go.mod on
+// main, is taken up once more, which closes it; a second is the session's. One behind
+// main, where main's protection refuses to merge an outdated branch, is brought level once
+// per head, so Forgejo's scheduled merge, which skips it while it is behind, can land it
+// (FORGEJO-5).
 func (l Look) takeUp(n records.Note, t *records.Target, run forgejo.WorkflowRun, branch string, now int64) (string, error) {
 	pr, err := l.Forge.PRByHead(t.Repo, fmt.Sprintf("deps/%d", run.ID))
 	if err != nil {
 		return "", err
 	}
 	if pr == nil || pr.State != "open" {
-		// None: the run opened no PR of its own, having found an open take-up with the
-		// same contents, which it queued again (pipeline-templates suites/deps-pr.mjs);
-		// that one carries the module and is followed, so its conflict is taken up once
-		// more like any (ROLAT-3). Closed: a newer take-up carries it. Merged, or none
-		// open: main carries it on the next look.
-		if pr, err = l.Forge.OpenTakeUp(t.Repo); err != nil || pr == nil {
-			return "", err
-		}
+		// None yet, closed by a newer take-up, or merged: main carries it on a later look.
+		return "", nil
 	}
 	name := path.Base(t.Repo)
 	takeUp := func(head string) *records.Notice {
@@ -1723,7 +1780,8 @@ func (l Look) holding(repo, sha string, merged int64, releases []forgejo.Release
 	return nil, nil
 }
 
-// carries says whether the go.mod in modPath at ref requires module at version or newer.
+// carries says whether the go.mod in modPath at ref requires module at version or newer,
+// compared as Go compares module versions.
 func (l Look) carries(repo, ref, modPath, module, version string) (bool, error) {
 	data, err := l.Forge.File(repo, ref, path.Join(modPath, "go.mod"))
 	if errors.Is(err, forgejo.ErrNotFound) {
@@ -1739,7 +1797,17 @@ func (l Look) carries(repo, ref, modPath, module, version string) (bool, error) 
 	case commitTag.MatchString(version):
 		return l.pinned(module, have, version)
 	}
-	return atLeast(have, version), nil
+	return goAtLeast(have, version), nil
+}
+
+// goAtLeast compares module versions as Go does, where a pre-release or a pseudo-version
+// comes before the release it leads to (v0.1.135-0.20261130000000-abcdef123456 is before
+// v0.1.135); a tag Go can't read as a version (v0.25.1.3, AGT-29) by its numbers.
+func goAtLeast(have, want string) bool {
+	if semver.IsValid(have) && semver.IsValid(want) {
+		return semver.Compare(have, want) >= 0
+	}
+	return atLeast(have, want)
 }
 
 // pinned says whether a pseudo-version of a GitHub module, have, names a commit holding sha.

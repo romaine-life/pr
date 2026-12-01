@@ -11,7 +11,12 @@ each.
   `PCReport`), reading each repository's suites (its `ci-` topics), what applies it (the
   `nas` and `applier-<service>.<where>` topics) and which repositories a release's take-up
   reaches (the `no-take-up` topic) from its topics on Forgejo, never a list of repositories
-  ([PIPT-78](https://openproject.home.romaine.life/wp/PIPT-78)).
+  ([PIPT-78](https://openproject.home.romaine.life/wp/PIPT-78)). A repository on the suites
+  takes a release up by merge-queue's bump, one commit on its default branch, so strip-owner
+  starts nothing for it: it waits until that branch's `go.mod` requires the version or newer,
+  and tells merge-queue's comment on the landed PR when it couldn't write the bump
+  ([MQ-8](https://openproject.home.romaine.life/wp/MQ-8)). One off the suites still has its
+  own `dispatch.yml` started and its take-up PR followed.
 - **tmux-strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
   through it.
 

@@ -23,8 +23,9 @@ type forge struct {
 	repos      []string
 	topics     map[string][]string // repo: its topics on Forgejo
 	runs       map[string][]forgejo.WorkflowRun
-	prs        map[string]*forgejo.PR // repo head
-	numbered   map[string]*forgejo.PR // repo#number
+	prs        map[string]*forgejo.PR       // repo head
+	numbered   map[string]*forgejo.PR       // repo#number
+	comments   map[string][]forgejo.Comment // repo#number, oldest first
 	statuses   map[string][]forgejo.Status
 	outdated   map[string]bool // repo: main refuses an outdated branch
 	behind     map[string]int  // head sha
@@ -137,14 +138,8 @@ func (f *forge) Cancel(_ string, id int64) error {
 	return nil
 }
 func (f *forge) PRByHead(repo, head string) (*forgejo.PR, error) { return f.prs[repo+" "+head], nil }
-func (f *forge) OpenTakeUp(repo string) (*forgejo.PR, error) {
-	var found *forgejo.PR
-	for key, pr := range f.prs {
-		if strings.HasPrefix(key, repo+" deps/") && pr.State == "open" && (found == nil || pr.Number > found.Number) {
-			found = pr
-		}
-	}
-	return found, nil
+func (f *forge) Comments(repo string, n int) ([]forgejo.Comment, error) {
+	return f.comments[fmt.Sprintf("%s#%d", repo, n)], nil
 }
 func (f *forge) PR(repo string, n int) (*forgejo.PR, error) {
 	if p, ok := f.numbered[fmt.Sprintf("%s#%d", repo, n)]; ok {
@@ -774,6 +769,26 @@ func TestVersionsCompareByNumber(t *testing.T) {
 	}
 }
 
+// A go.mod's requirement is compared as Go compares module versions: a pre-release or a
+// pseudo-version comes before the release it leads to, and after the one before it.
+func TestARequirementComparesAsAGoVersion(t *testing.T) {
+	for _, c := range []struct {
+		have, want string
+		ok         bool
+	}{
+		{"v0.1.136", "v0.1.135", true},
+		{"v0.1.135-0.20261130000000-abcdef123456", "v0.1.135", false},
+		{"v0.1.136-0.20261130000000-abcdef123456", "v0.1.135", true},
+		{"v0.2.0-rc.1", "v0.2.0", false},
+		{"v2.0.0+incompatible", "v2.0.0", true},
+		{"v0.25.1.3", "v0.25.1.2", true},
+	} {
+		if goAtLeast(c.have, c.want) != c.ok {
+			t.Errorf("%s >= %s: want %v", c.have, c.want, c.ok)
+		}
+	}
+}
+
 // What was already there at the first look took none of the delivery's time, so it
 // counts toward no usual time.
 func TestWhatWasAlreadyThereIsNotTimed(t *testing.T) {
@@ -1065,10 +1080,11 @@ func takingUp(t *testing.T) (*delivery, *forgejo.PR) {
 	return x, pr
 }
 
-// A repo on the Go suite (PIPT-12) whose go.mod requires the module takes it up through the
-// suite's take-up, and its push releases the take-up: nothing of its own names either. One
-// whose go.mod requires another module, or that isn't on the Go suite, takes nothing (PIPT-34),
-// nor does one carrying the no-take-up topic, as pipeline-templates' take-up skips it (AHT-257).
+// A repo on the Go suite (PIPT-12) whose go.mod requires the module takes it up by
+// merge-queue's bump on its main (MQ-8), and strip-owner starts nothing for it: the target
+// waits for main's go.mod, then for the release its push makes, which is timed. One whose
+// go.mod requires another module, or that isn't on the Go suite, takes nothing (PIPT-34),
+// nor does one carrying the no-take-up topic, which merge-queue skips too (AHT-257).
 func TestASuiteRepoTakesUpWhatItsGoModRequires(t *testing.T) {
 	x := newDelivery(t, "o/lib")
 	x.release("o/lib", "v0.1.135", "m1", 20, false)
@@ -1083,30 +1099,111 @@ func TestASuiteRepoTakesUpWhatItsGoModRequires(t *testing.T) {
 	if len(x.d.Targets) != 2 || x.d.Targets[1].Repo != "o/tools" || x.d.Targets[1].ModPath != "." {
 		t.Fatalf("%+v", x.d.Targets)
 	}
-	if strings.Join(x.f.dispatched, "|") != "o/tools go/dependencies.yml main" {
-		t.Fatalf("%q", x.f.dispatched)
+	if len(x.f.dispatched) != 0 || x.problem != "" {
+		t.Fatalf("started a take-up: %q %q", x.f.dispatched, x.problem)
 	}
-	x.f.runs["o/tools go/dependencies.yml"] = []forgejo.WorkflowRun{{ID: 6100, Workflow: "go/dependencies.yml", Status: "success", Created: at(30), HTMLURL: "https://run/6100"}}
-	pr := &forgejo.PR{Number: 9, HTMLURL: "https://tools/pulls/9", State: "open", Mergeable: true, Created: at(40)}
-	pr.Head.Ref, pr.Head.SHA = "deps/6100", "t1"
-	x.f.prs["o/tools deps/6100"] = pr
-	x.f.statuses["t1"] = []forgejo.Status{{Context: "Suite go / check-test-linux (pull_request)", Status: "failure"}}
-	x.now = merged + 100
-	x.look()
-	if !(strings.Contains(x.problem, "**Dependency update failed**") && strings.Contains(x.problem, "https://tools/pulls/9") && strings.Contains(x.problem, "| failed | Suite go / check-test-linux (pull\\_request) |")) {
-		t.Fatal(x.problem)
+	if got := x.d.Doing(func(string, string) int64 { return 0 }); got != "tools taking lib v0.1.135" {
+		t.Fatal(got)
 	}
-	x.problem = ""
-	x.f.statuses["t1"] = nil
+	// merge-queue's bump lands on main (or, before it writes them, a take-up PR merges),
+	// and its push runs the release suite.
 	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.135\n"
+	x.now += 60
 	x.look()
-	if x.problem != "" || len(x.f.dispatched) != 1 {
-		t.Fatalf("a push releases a suite repo's take-up: %q %q", x.problem, x.f.dispatched)
+	if x.d.Targets[1].Released || len(x.f.dispatched) != 0 || x.problem != "" {
+		t.Fatalf("a push releases a suite repo's bump: %+v %q %q", x.d.Targets[1], x.f.dispatched, x.problem)
+	}
+	x.release("o/tools", "v0.2.9", "t2", 120, false)
+	x.f.files["o/tools@v0.2.9:go.mod"] = "require example.com/o/lib v0.1.135\n"
+	x.now += 60
+	x.look()
+	if !x.d.Done || x.d.Targets[1].Tag != "v0.2.9" || x.problem != "" || len(x.f.dispatched) != 0 {
+		t.Fatalf("%+v %q %q", x.d, x.problem, x.f.dispatched)
+	}
+	if i := slices.IndexFunc(x.times, func(t records.Timing) bool { return t.Repo == "o/tools" }); i < 0 || x.times[i].Name != records.StageDownstream || x.times[i].Seconds != 120 {
+		t.Fatalf("the bump and its release untimed: %+v", x.times)
 	}
 }
 
-// A suite repo's take-up already on main is released by its publishing suite.
-func TestASuiteRepoBumpAlreadyOnMainStartsItsPublishingSuite(t *testing.T) {
+// merge-queue's comment on the PR it landed, saying it couldn't write a repo's bump, is
+// told with its reason, the same on every look; the target waits on for main to carry the
+// module, which moves it on. Those words from anyone else, or of another repo, are not.
+func TestABumpMergeQueueCouldNotWriteIsTold(t *testing.T) {
+	x := newDelivery(t, "o/lib")
+	x.release("o/lib", "v0.1.135", "m1", 20, false)
+	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
+	x.f.repos = []string{"o/tools"}
+	x.f.topics = map[string][]string{"o/tools": {"ci-go"}}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
+	said := func(who, repo, why string) forgejo.Comment {
+		var c forgejo.Comment
+		c.User.Login = who
+		c.Body = "merge-queue couldn't write " + repo + "'s dependency bump for this change, so it doesn't take it yet: " + why
+		return c
+	}
+	x.f.comments = map[string][]forgejo.Comment{"o/lib#7": {
+		said("nelson", "o/tools", "quoted"),
+		said("merge-queue", "o/other", "another repo"),
+	}}
+	x.look()
+	if x.problem != "" {
+		t.Fatalf("told of others' words: %q", x.problem)
+	}
+	x.f.comments["o/lib#7"] = append(x.f.comments["o/lib#7"], said("merge-queue", "o/tools", "go mod tidy in the root: missing go.sum entry\nfor module example.com/o/lib"))
+	x.look()
+	for _, want := range []string{
+		"**Dependency bump failed**",
+		"| repo | tools |",
+		"| version | lib v0.1.135 |",
+		"| merge-queue | go mod tidy in the root: missing go.sum entry for module example.com/o/lib |",
+		"| waiting for | `main` of tools requiring lib v0.1.135 or newer |",
+		"| this step | merge-queue writes tools's dependency bump to lib v0.1.135 onto its main as one commit",
+	} {
+		if !strings.Contains(x.problem, want) {
+			t.Errorf("no %q in:\n%s", want, x.problem)
+		}
+	}
+	if strings.Contains(x.problem, "take-up run opens a PR") || len(x.f.dispatched) != 0 || x.d.Done {
+		t.Fatalf("%q %q %+v", x.problem, x.f.dispatched, x.d)
+	}
+	told := x.problem
+	x.look()
+	if x.problem != told {
+		t.Fatalf("told differently on the next look: %q", x.problem)
+	}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.136\n"
+	x.look()
+	if !x.d.Done || x.problem != "" {
+		t.Fatalf("main carrying a newer version: %+v %q", x.d, x.problem)
+	}
+}
+
+// A take-up strip-owner started before merge-queue wrote the bumps isn't followed as a
+// run: its target waits for main like any other on the suites, and nothing is started.
+func TestATakeUpStartedBeforeMergeQueueBumpsWaitsForMain(t *testing.T) {
+	x := newDelivery(t, "o/lib")
+	x.release("o/lib", "v0.1.135", "m1", 20, false)
+	x.f.topics = map[string][]string{"o/tools": {"ci-go"}}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
+	x.f.runs["o/tools "+oldSuiteBump] = []forgejo.WorkflowRun{{ID: 6100, Workflow: oldSuiteBump, Status: "failure", HTMLURL: "https://run/6100"}}
+	x.d.Targets = []records.Target{
+		{Repo: "o/lib", Tag: "v0.1.135", Released: true, Followed: true, Deployed: true, Applied: true, Done: true},
+		{Repo: "o/tools", Needs: "example.com/o/lib v0.1.135", ModPath: ".", Since: merged, Started: merged, Run: oldSuiteBump},
+	}
+	x.look()
+	if len(x.f.dispatched) != 0 || x.problem != "" || x.d.Done || x.d.Targets[1].Run != "" {
+		t.Fatalf("%q %q %+v", x.f.dispatched, x.problem, x.d.Targets[1])
+	}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.135\n"
+	x.look()
+	if !x.d.Done || len(x.f.dispatched) != 0 {
+		t.Fatalf("%+v %q", x.d, x.f.dispatched)
+	}
+}
+
+// A suite repo's bump already on main is released by its push, which is waited for as
+// after any bump; nothing is started for it.
+func TestASuiteRepoBumpAlreadyOnMainWaitsForItsPush(t *testing.T) {
 	x := newDelivery(t, "o/lib")
 	x.release("o/lib", "v0.1.135", "m1", 20, false)
 	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
@@ -1114,8 +1211,8 @@ func TestASuiteRepoBumpAlreadyOnMainStartsItsPublishingSuite(t *testing.T) {
 	x.f.topics = map[string][]string{"o/tools": {"ci-go", "ci-release"}}
 	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.135\n"
 	x.look()
-	if strings.Join(x.f.dispatched, "|") != "o/tools release/ci.yml main" {
-		t.Fatalf("%q", x.f.dispatched)
+	if len(x.f.dispatched) != 0 || len(x.d.Targets) != 2 || x.d.Targets[1].Released {
+		t.Fatalf("%q %+v", x.f.dispatched, x.d.Targets)
 	}
 }
 
@@ -1209,20 +1306,6 @@ func TestAConflictedTakeUpIsTakenUpOnceMore(t *testing.T) {
 	x.look()
 	if !(strings.Contains(x.problem, "**Dependency update conflicts again**") && strings.Contains(x.problem, "| update PR | picker https://picker/pulls/74 |") && strings.Contains(x.problem, "| base | main |") && strings.Contains(x.problem, "[the update PR before it](https://picker/pulls/72)")) || len(x.f.dispatched) != 2 {
 		t.Fatalf("%q %q", x.problem, x.f.dispatched)
-	}
-}
-
-// A take-up run that found an open take-up with the same contents queues that one again
-// and opens none; the open one is followed, so its conflict with main is taken up once
-// more rather than waited on in silence (ROLAT-3).
-func TestATakeUpRunThatQueuedAnOpenOneFollowsIt(t *testing.T) {
-	x, pr := takingUp(t)
-	x.f.runs["o/picker dispatch.yml"] = []forgejo.WorkflowRun{{ID: 5110, Workflow: "dispatch.yml", Status: "success", Created: at(50), HTMLURL: "https://run/5110"}}
-	pr.Mergeable = false
-	x.now = merged + 200
-	x.look()
-	if x.problem != "" || strings.Join(x.f.dispatched, "|") != "o/picker dispatch.yml main|o/picker dispatch.yml main" || x.d.Targets[1].Retook != "https://picker/pulls/72" {
-		t.Fatalf("%q %q %+v", x.problem, x.f.dispatched, x.d.Targets[1])
 	}
 }
 
@@ -1453,9 +1536,10 @@ func TestADraftReleaseWhoseRunFailedIsTold(t *testing.T) {
 	}
 }
 
-// A take-up into a repo whose main runs nothing on a push, and keeps no release to start
-// by hand, is delivered at its merge (fzt-emoji: the go suite alone, topic
-// go-test-windows, and no .forgejo folder, FORGEJO-56). One whose push runs a release waits for it.
+// A bump onto the main of a repo that runs nothing on a push, and keeps no release to
+// start by hand, is its delivery, with no release time (fzt-emoji: the go suite alone,
+// topic go-test-windows, and no .forgejo folder, FORGEJO-56). One whose push runs a
+// release waits for it.
 func TestATakeUpWhereNothingRunsOnAPushIsDeliveredAtItsMerge(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -1471,21 +1555,19 @@ func TestATakeUpWhereNothingRunsOnAPushIsDeliveredAtItsMerge(t *testing.T) {
 			x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
 			x.f.repos = []string{"o/emoji"}
 			x.f.topics = map[string][]string{"o/emoji": tc.topics}
-			x.f.files["o/emoji@main:.forgejo/workflows/dispatch.yml"] = "      modules: example.com/o/lib\n"
 			x.f.files["o/emoji@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
 			x.look()
-			if strings.Join(x.f.dispatched, "|") != "o/emoji "+suiteBump+" main" {
-				t.Fatalf("%q", x.f.dispatched)
+			if len(x.f.dispatched) != 0 || x.d.Done {
+				t.Fatalf("%q %+v", x.f.dispatched, x.d)
 			}
-			x.f.runs["o/emoji "+suiteBump] = []forgejo.WorkflowRun{{ID: 9, Workflow: suiteBump, Status: "success", HTMLURL: "https://emoji/runs/9"}}
 			x.f.files["o/emoji@main:go.mod"] = "require example.com/o/lib v0.1.135\n"
 			x.now += 300
 			x.look()
-			if x.d.Done != tc.delivered || x.problem != "" {
-				t.Fatalf("done %v, want %v: %+v %q", x.d.Done, tc.delivered, x.d.Targets, x.problem)
+			if x.d.Done != tc.delivered || x.problem != "" || len(x.f.dispatched) != 0 {
+				t.Fatalf("done %v, want %v: %+v %q %q", x.d.Done, tc.delivered, x.d.Targets, x.problem, x.f.dispatched)
 			}
 			emojiTimes := slices.IndexFunc(x.times, func(t records.Timing) bool { return t.Repo == "o/emoji" })
-			if tc.delivered && (x.d.Targets[1].Unreleased != "https://emoji/runs/9" || emojiTimes >= 0) {
+			if tc.delivered && (x.d.Targets[1].Unreleased != "" || emojiTimes >= 0) {
 				t.Fatalf("a take-up with nothing to release: %+v, times %+v", x.d.Targets[1], x.times)
 			}
 		})
