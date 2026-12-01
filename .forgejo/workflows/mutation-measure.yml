@@ -1,0 +1,11 @@
+# Replaces the measurement run so Forgejo cancels it (SES-382); never merged.
+name: Mutation-test pr, strip-owner and at-claude
+'on':
+  push:
+    branches:
+    - mutation-measure
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo stopped
