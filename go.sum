@@ -1,7 +1,7 @@
 forgejo.romaine.life/romaine-life/cluster v0.1.0 h1:OgPl8H4X4kj+Kv0FgxUS6Kx2xXR3n5fOGmRNimUbg4Y=
 forgejo.romaine.life/romaine-life/cluster v0.1.0/go.mod h1:/sATBLbfzAlQAlRxfqD4BSyti/NgWoKCgricTSLtCXA=
-forgejo.romaine.life/romaine-life/forgejo-api v0.1.0 h1:MS01UUJDZaqmjuDhkn/f3LC3KWsVIUZEzhbdOtW23RM=
-forgejo.romaine.life/romaine-life/forgejo-api v0.1.0/go.mod h1:Mu0/noC5iMY7KUVz3+0KHYqHOpGPJ7sbdDr8TIgREYY=
+forgejo.romaine.life/romaine-life/forgejo-api v0.1.1 h1:YeTCa9Xg0L6ptY23ys7VBzyAEQFH2OgPKvoiSWxrjiQ=
+forgejo.romaine.life/romaine-life/forgejo-api v0.1.1/go.mod h1:Mu0/noC5iMY7KUVz3+0KHYqHOpGPJ7sbdDr8TIgREYY=
 forgejo.romaine.life/romaine-life/netclient v0.1.1 h1:LT25etmxR5ikx2U7H62AEl0ZWEu33w7cJEsNAmnUyyQ=
 forgejo.romaine.life/romaine-life/netclient v0.1.1/go.mod h1:kBy//rRAWIAPqiZIlO2yjVmu0fLRU7D/HU3olHbGRkI=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.4 h1:oprnwTW+H1fd2MUrbZF+eZWdOt5j0qQ+wTaetmz9fAc=
@@ -48,8 +48,8 @@ github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
 github.com/romaine-life/auth v0.1.78 h1:kBTLRof62uDODKcSBlUOeYguSsOgxpOQJz/tiXrn94Q=
 github.com/romaine-life/auth v0.1.78/go.mod h1:Z7QmAx+OASAclFXQYOhSB7x2a6qulKsVGj/yyMdv3kM=
-github.com/romaine-life/logline v0.1.5 h1:z1b1u03xHjU83gh3KqXjvHO3vw1bTWO39XJyUBYezf4=
-github.com/romaine-life/logline v0.1.5/go.mod h1:zJcP0wuqoC+eolAaPsbT7rD+Ia9tHkPLeAiFXuh6jbo=
+github.com/romaine-life/logline v0.1.6 h1:/g0PVP/mMOp0+QS4tpX2hpywdR3zWKqdKjDj/z/WzDY=
+github.com/romaine-life/logline v0.1.6/go.mod h1:zJcP0wuqoC+eolAaPsbT7rD+Ia9tHkPLeAiFXuh6jbo=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.3.0 h1:NGXK3lHquSN08v5vWalVI/L8XU9hdzE/G6xsrze47As=
 github.com/stretchr/objx v0.3.0/go.mod h1:qt09Ya8vawLte6SNmTgCsAVtYtaKzEcn8ATUoHMkEqE=
