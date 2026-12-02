@@ -8,8 +8,8 @@ forgejo.romaine.life/romaine-life/netclient v0.1.1 h1:LT25etmxR5ikx2U7H62AEl0ZWE
 forgejo.romaine.life/romaine-life/netclient v0.1.1/go.mod h1:kBy//rRAWIAPqiZIlO2yjVmu0fLRU7D/HU3olHbGRkI=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.6 h1:5QCQRxe8PhQV6tSR0tfHIbj8ssKpQnPLuH/M77M2QF8=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.6/go.mod h1:Lmj3gMy2qieMid+tIIbxgOWJNgy1ubpl8CLW2dCDtcs=
-forgejo.romaine.life/romaine-life/strip-store v0.1.8 h1:j0Uv/SToyDtV+lwTNrlknVggul3h0qqK+Cr3KiaNkCU=
-forgejo.romaine.life/romaine-life/strip-store v0.1.8/go.mod h1:pkXR2/9pXk16ka8rxI/Sentc+gtico2qRfLv9cIRXeg=
+forgejo.romaine.life/romaine-life/strip-store v0.1.9 h1:eb2NVQ23OI/Vke2/c460HByh0lcMBf6BvJXuTfH8t/U=
+forgejo.romaine.life/romaine-life/strip-store v0.1.9/go.mod h1:pkXR2/9pXk16ka8rxI/Sentc+gtico2qRfLv9cIRXeg=
 github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4 h1:/vQbFIOMbk2FiG/kXiLl8BRyzTWDw7gX/Hz7Dd5eDMs=
 github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4/go.mod h1:hN7oaIRCjzsZ2dE+yG5k+rsdt3qcwykqK6HVGcKwsw4=
 github.com/99designs/keyring v1.2.2 h1:pZd3neh/EmUzWONb35LxQfvuY7kiSXAq3HQd97+XBn0=
