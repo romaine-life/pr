@@ -74,6 +74,40 @@ func TestTimesSaysEachJobsWaitAndRun(t *testing.T) {
 	}
 }
 
+// Each job's outputs are listed under its row, by name, as its task set them: the delivered
+// output a job sets is how its delivery is read (FORGEJO-75, SO-4).
+func TestTimesListsEachJobsOutputs(t *testing.T) {
+	scope := job(1, 0, "scope", "success")
+	scope.Steps = steps("19:26:56", "19:27:10")
+	scope.Outputs = map[string]string{"suites": `["release"]`, "delivered": "none", "notes": "a\nb"}
+	deliver := job(2, 1, "deliver", "success")
+	deliver.Needs = []string{"scope"}
+	deliver.Steps = steps("19:27:20", "19:27:40")
+	deliver.Outputs = map[string]string{"delivered": "published v1.2.3"}
+	check := job(3, 2, "check", "success")
+	check.Needs = []string{"scope"}
+	check.Steps = steps("19:27:20", "19:27:30")
+	c := fakeRunJobs(t, `{"id":9,"workflow_id":"release/ci.yml","status":"success","created":"2026-11-29T19:26:54-08:00","stopped":"2026-11-29T19:27:40-08:00"}`,
+		scope, deliver, check)
+
+	var out bytes.Buffer
+	if err := times(c, LogTarget{Repo: "o/r", Run: 169, Job: -1}, "", time.UTC, time.Now(), &out); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	// After the table, in its order, each job's by name; none for a job that set none.
+	want := "  scope output delivered: none\n" +
+		"  scope output notes: a\\nb\n" +
+		"  scope output suites: [\"release\"]\n" +
+		"  deliver output delivered: published v1.2.3\n"
+	if !strings.HasSuffix(got, want) {
+		t.Errorf("outputs: want the output ending\n%s\ngot\n%s", want, got)
+	}
+	if n := strings.Count(got, " output "); n != 4 {
+		t.Errorf("%d output lines, want 3 of scope's and 1 of deliver's:\n%s", n, got)
+	}
+}
+
 // A run caught midway says how long it, its running job and that job's running step
 // have gone so far, and how long a job ready to run has waited for a runner so far;
 // a running job's finished steps don't read as its end (SES-351).

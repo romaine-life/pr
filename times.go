@@ -3,6 +3,7 @@ package pr
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -231,7 +232,7 @@ func timeRun(c *forgejo.Client, repo string, r timedRun, index int, name string,
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "  job\tstatus\twaited\tran\tfrom\tto\t")
-	var skipped []string
+	var skipped, outputs []string
 	for _, j := range jobs {
 		if index >= 0 {
 			if m := jobURL.FindStringSubmatch(j.HTMLURL); m == nil || m[2] != strconv.Itoa(index) {
@@ -267,6 +268,7 @@ func timeRun(c *forgejo.Client, repo string, r timedRun, index int, name string,
 			}
 		}
 		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\t\n", shownName(j.Name), j.Status, waited, ran, from, to)
+		outputs = append(outputs, jobOutputs(j.Name, j.Outputs)...)
 		for _, s := range j.Steps {
 			if s.Status == "skipped" {
 				continue
@@ -286,10 +288,25 @@ func timeRun(c *forgejo.Client, repo string, r timedRun, index int, name string,
 	if err := tw.Flush(); err != nil {
 		return err
 	}
+	for _, o := range outputs {
+		fmt.Fprintln(w, o)
+	}
 	if len(skipped) > 0 {
 		fmt.Fprintf(w, "  skipped: %s\n", strings.Join(skipped, ", "))
 	}
 	return nil
+}
+
+// jobOutputs is a job's outputs, as its task set them (FORGEJO-75), a line each by name, as
+// "deliver output delivered: published v1.2.3". They follow the table rather than sit in it,
+// so a long value widens none of its columns; a line break in a value is written as \n, so
+// each output stays on its line.
+func jobOutputs(job string, outputs map[string]string) []string {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(outputs)) {
+		out = append(out, fmt.Sprintf("  %s output %s: %s", shownName(job), k, strings.ReplaceAll(outputs[k], "\n", `\n`)))
+	}
+	return out
 }
 
 // wallClock is a moment as a wall clock in zone.
