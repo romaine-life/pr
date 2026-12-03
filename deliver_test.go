@@ -1231,6 +1231,38 @@ func TestABumpMergeQueueCouldNotWriteIsTold(t *testing.T) {
 	}
 }
 
+// A change merge-queue says on its PR bumps no Go user (MQ-14: nothing it changes is
+// compiled by one) has no take-ups: repos listed to take it up, waiting already, are dropped
+// on the next look, and the delivery ends with the library's own release (SO-8). The same words
+// from anyone else end nothing.
+func TestAChangeMergeQueueBumpsNobodyEndsWithItsRelease(t *testing.T) {
+	x := newDelivery(t, "o/lib")
+	x.release("o/lib", "v0.1.135", "m1", 20, false)
+	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
+	x.f.repos = []string{"o/tools", "o/home"}
+	x.f.topics = map[string][]string{"o/tools": {"ci-go"}, "o/home": {"ci-go"}}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
+	x.f.files["o/home@main:go.mod"] = "require example.com/o/lib v0.1.130\n"
+	said := func(who string) forgejo.Comment {
+		var c forgejo.Comment
+		c.User.Login = who
+		c.Body = "merge-queue writes no dependency bump for this change. Nothing it changes is compiled by a Go user of its library (MQ-14), so no repository takes it up."
+		return c
+	}
+	x.f.comments = map[string][]forgejo.Comment{"o/lib#7": {said("nelson")}}
+	x.look()
+	x.look()
+	if len(x.d.Targets) != 3 || x.d.Done {
+		t.Fatalf("someone else's words ended the take-ups: %+v", x.d.Targets)
+	}
+	x.f.comments["o/lib#7"] = append(x.f.comments["o/lib#7"], said("merge-queue"))
+	x.now += 60
+	x.look()
+	if !x.d.Done || len(x.d.Targets) != 1 || x.d.Targets[0].Repo != "o/lib" || x.problem != "" || len(x.f.dispatched) != 0 {
+		t.Fatalf("%+v %q %q", x.d, x.problem, x.f.dispatched)
+	}
+}
+
 // A take-up strip-owner started before merge-queue wrote the bumps isn't followed as a
 // run: its target waits for main like any other on the suites, and nothing is started.
 func TestATakeUpStartedBeforeMergeQueueBumpsWaitsForMain(t *testing.T) {

@@ -277,6 +277,13 @@ func (l Look) Advance(n records.Note, d records.Delivery) (records.Delivery, str
 		if t.Done {
 			continue
 		}
+		if none, err := l.noBump(n, d.Targets, t); err != nil {
+			return d, "", nil, err
+		} else if none {
+			d.Targets = slices.Delete(d.Targets, i, i+1)
+			i--
+			continue
+		}
 		if !t.Released {
 			e, listed, err := l.suites(t.Repo)
 			if err != nil {
@@ -1586,6 +1593,48 @@ func (l Look) bumpRefused(n records.Note, t records.Target, branch, module, vers
 		Row("waiting for", records.Code(branch)+" of "+name+" requiring "+wants+" or newer").
 		Claude("fix", "a PR of "+name+"'s own moving its go.mod to "+module+" "+version+", for what merge-queue's go command refused").
 		String(), nil
+}
+
+// noBumpSaid begins what merge-queue says on the PR it landed when the change bumps no Go
+// user of its library: nothing it changes is compiled by one (MQ-14; merge-queue's nobump.go).
+const noBumpSaid = mergeQueueUser + " writes no dependency bump for this change."
+
+// noBump says t, a repo on the suites listed to take up the PR's own module at its release,
+// is no target: merge-queue said on the PR that it writes no repo's bump for the change, so
+// none will come, and the delivery ends with the PR's own release (SO-8). A target listed
+// before merge-queue said so is dropped on the first look after, so a delivery held for one
+// ends by itself. The words are read only while such a target waits, as bumpRefused's are.
+func (l Look) noBump(n records.Note, targets []records.Target, t records.Target) (bool, error) {
+	if !t.QueueBumps || t.Released || n.Host != forgejo.Host || n.Commit() {
+		return false, nil
+	}
+	i := slices.IndexFunc(targets, func(o records.Target) bool { return o.Repo == n.Repo && o.Needs == "" })
+	if i < 0 || targets[i].Tag == "" {
+		return false, nil
+	}
+	own := targets[i]
+	module, version, _ := strings.Cut(t.Needs, " ")
+	if version != own.Tag {
+		return false, nil
+	}
+	comments, err := l.Forge.Comments(n.Repo, n.Number)
+	if err != nil {
+		return false, err
+	}
+	if !slices.ContainsFunc(comments, func(c forgejo.Comment) bool {
+		return c.User.Login == mergeQueueUser && strings.HasPrefix(c.Body, noBumpSaid)
+	}) {
+		return false, nil
+	}
+	gomod, err := l.Forge.File(own.Repo, own.Tag, "go.mod")
+	if errors.Is(err, forgejo.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	m := moduleLine.FindStringSubmatch(string(gomod))
+	return m != nil && m[1] == module, nil
 }
 
 // shownVersion is a version as a notice names it: a commit by its short form.
