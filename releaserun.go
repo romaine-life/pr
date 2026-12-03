@@ -1,10 +1,8 @@
 package pr
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"forgejo.romaine.life/romaine-life/forgejo-api"
 )
@@ -69,75 +67,4 @@ func (l Look) runState(repo string, number int, runs []forgejo.Run) (forgejo.Run
 		return runs[i], nil
 	}
 	return l.Forge.Run(repo, number)
-}
-
-// cancelledOnly names the workflows of the runs that failed on a commit, when each of those
-// runs was cancelled: none of them failed on its own, and a newer run of its workflow
-// stands in for it. A run a killed runner left with jobs blocked for good (markAbandoned)
-// or a job that failed is a failure, and so is a commit with no failed run.
-func (l Look) cancelledOnly(repo string, statuses []forgejo.Status) ([]string, bool, error) {
-	failed := failedRuns(repo, statuses)
-	if len(failed) == 0 {
-		return nil, false, nil
-	}
-	var workflows []string
-	for _, f := range failed {
-		if f.Dead {
-			return nil, false, nil
-		}
-		r, err := l.Forge.Run(repo, f.Number)
-		if err != nil {
-			return nil, false, err
-		}
-		if r.Status != "cancelled" {
-			return nil, false, nil
-		}
-		if !slices.Contains(workflows, r.Workflow) {
-			workflows = append(workflows, r.Workflow)
-		}
-	}
-	return workflows, true, nil
-}
-
-// successors reads the runs that stand in for cancelled runs of workflows on sha: for each
-// workflow, its newest run not cancelled on sha itself, or else on the first commit after
-// sha on branch that holds it and has one. going says one is still going; failed are those
-// that failed; held names them all, the earliest commit first, once each workflow has one
-// and every one passed, and is "" while any workflow has none.
-func (l Look) successors(repo, branch, sha string, workflows []string) (going bool, failed []failedRun, held string, err error) {
-	after, err := l.Forge.After(repo, branch, sha)
-	if err != nil {
-		return false, nil, "", err
-	}
-	left := slices.Clone(workflows)
-	var passed []string
-	for _, c := range append([]string{sha}, holders(after, sha)...) {
-		if len(left) == 0 {
-			break
-		}
-		runs, err := l.commitRuns(repo, c, nil)
-		if err != nil {
-			return false, nil, "", err
-		}
-		left = slices.DeleteFunc(left, func(workflow string) bool {
-			i := slices.IndexFunc(runs, func(r forgejo.Run) bool { return r.Workflow == workflow && r.Status != "cancelled" })
-			if i < 0 {
-				return false
-			}
-			r := runs[i]
-			switch {
-			case !r.Over():
-				going = true
-			case r.Status == "failure":
-				failed = append(failed, failedRun{Number: r.Index, URL: runPage(repo, r.Index)})
-			default:
-				passed = append(passed, fmt.Sprintf("%s's run %s on %s", workflow, runPage(repo, r.Index), short(c)))
-			}
-			return true
-		})
-	}
-	if len(left) == 0 && !going && len(failed) == 0 {
-		held = strings.Join(passed, " and ")
-	}
-	return going, failed, held, nil
 }

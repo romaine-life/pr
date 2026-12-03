@@ -186,7 +186,7 @@ type delivery struct {
 func newDelivery(t *testing.T, repo string) *delivery {
 	return &delivery{t: t, f: &forge{releases: map[string][]forgejo.Release{}, tags: map[string][]forgejo.Tag{}, history: map[string][]string{}, files: map[string]string{},
 		runs: map[string][]forgejo.WorkflowRun{}, prs: map[string]*forgejo.PR{}, statuses: map[string][]forgejo.Status{},
-		outdated: map[string]bool{}, behind: map[string]int{}, actionRuns: map[int]forgejo.Run{}}, now: merged + 10, installed: map[string]Install{},
+		outdated: map[string]bool{}, behind: map[string]int{}, actionRuns: map[int]forgejo.Run{}, jobs: map[int64][]forgejo.Job{}}, now: merged + 10, installed: map[string]Install{},
 		n: records.Note{Host: forgejo.Host, Repo: repo, Number: 7, URL: "https://pr/7", State: "merged", Merge: "m1", Merged: merged}}
 }
 
@@ -632,33 +632,41 @@ func runStatus(context, status string, run int) forgejo.Status {
 	return forgejo.Status{Context: context, Status: status, TargetURL: fmt.Sprintf("/o/r/actions/runs/%d/jobs/0", run)}
 }
 
-// A run on the merge commit that a later push cancelled, or that failed and a later PR
-// put right, is carried by the later commit's run of the same workflow once it passes, and
-// the session hears nothing of the old failure (AGT-19: shell-config-profile-home 448).
-func TestAFailedReleaseIsHeldByALaterPassingRunOfItsWorkflow(t *testing.T) {
+// A run on the merge commit that failed, and that a later PR put right, is carried by a
+// later commit's run of the same workflow only once that run has run and passed the job
+// that failed: one that skipped it carries nothing, as it never checked the change again
+// (SO-4; AGT-19: shell-config-profile-home 448). The session hears nothing more of the old
+// failure once it is carried.
+func TestAFailedCheckIsCarriedOnlyByALaterRunThatRanTheFailedJob(t *testing.T) {
 	x := newDelivery(t, "o/home")
 	x.f.files["o/home@main:.forgejo/workflows/ci.yml"] = "on:\n  push:\n    branches: [main]\njobs: {}\n"
 	x.n.Release = records.CheckFailed
-	x.f.statuses["m1"] = []forgejo.Status{runStatus("ci / powershell (push)", "failure", 771), runStatus("ci / files (push)", "success", 771),
-		runStatus("home-sync / home-sync (push)", "success", 772)}
+	x.runOn("m1", 771, "ci", deliveredJob("powershell", "failure"), deliveredJob("files", "success"))
+	x.runOn("m1", 772, "home-sync", deliveredJob("home-sync", "success"))
 	x.f.history["o/home@main"] = []string{"m1"}
 	x.look()
 	if !strings.Contains(x.problem, "or a run on `main` passing at a commit holding it") || x.d.Done {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 	// The next push runs it again; while that runs, and where it runs only another
-	// workflow, nothing holds it yet.
+	// workflow, nothing carries it yet.
 	x.f.history["o/home@main"] = []string{"c3", "c2", "m1"}
-	x.f.statuses["c2"] = []forgejo.Status{runStatus("home-sync / home-sync (push)", "success", 775)}
-	x.f.statuses["c3"] = []forgejo.Status{runStatus("ci / powershell (push)", "pending", 778), runStatus("ci / files (push)", "success", 778)}
+	x.runOn("c2", 775, "home-sync", deliveredJob("home-sync", "success"))
+	x.runOn("c3", 778, "ci", deliveredJob("powershell", "running"), deliveredJob("files", "success"))
 	x.look()
 	if x.problem == "" || x.d.Done {
-		t.Fatalf("held before its workflow passed again: %+v", x.d)
+		t.Fatalf("carried before its workflow passed again: %+v", x.d)
 	}
-	x.f.statuses["c3"] = []forgejo.Status{runStatus("ci / powershell (push)", "skipped", 778), runStatus("ci / files (push)", "success", 778)}
+	// A later run that skipped the failed job never checked the change again.
+	x.runOn("c3", 778, "ci", deliveredJob("powershell", "skipped"), deliveredJob("files", "success"))
+	x.look()
+	if x.problem == "" || x.d.Done || x.d.Targets[0].Held != "" {
+		t.Fatalf("a skipped job carried the failed one: %q %+v", x.problem, x.d)
+	}
+	x.runOn("c3", 778, "ci", deliveredJob("powershell", "success"), deliveredJob("files", "success"))
 	x.now += 3600
 	x.look()
-	if !x.d.Done || x.problem != "" || x.d.Targets[0].Held != "ci's run https://forgejo.romaine.life/o/home/actions/runs/778 on c3" {
+	if !x.d.Done || x.problem != "" || x.d.Targets[0].Held != "ci's run https://forgejo.romaine.life/o/home/actions/runs/778 on c3, which passed" {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 	if len(x.times) != 0 {
@@ -666,14 +674,55 @@ func TestAFailedReleaseIsHeldByALaterPassingRunOfItsWorkflow(t *testing.T) {
 	}
 }
 
-// A repo whose release only runs when started has it started once a later run holds the
+// A failed tofu apply is carried only by a later run that applied: a later push that
+// didn't touch tofu reports nothing to deliver and carries nothing, and a run reporting
+// an apply does (infra-bootstrap run 485, SO-4).
+func TestAFailedApplyIsCarriedOnlyByALaterApply(t *testing.T) {
+	x := newDelivery(t, "o/infra")
+	x.n.Release = records.CheckFailed
+	x.runOn("m1", 485, "Suite tofu", deliveredJob("scope", "success"), deliveredJob("apply", "failure"))
+	x.f.history["o/infra@main"] = []string{"c2", "m1"}
+	x.runOn("c2", 486, "Suite tofu", deliveredJob("scope", "success", "none"), deliveredJob("apply", "skipped"))
+	x.look()
+	if x.problem == "" || x.d.Done || x.d.Targets[0].Held != "" {
+		t.Fatalf("a push with nothing to apply carried the failed apply: %q %+v", x.problem, x.d)
+	}
+	x.f.history["o/infra@main"] = []string{"c3", "c2", "m1"}
+	x.runOn("c3", 490, "Suite tofu", deliveredJob("scope", "success"), deliveredJob("apply", "success", "applied"))
+	x.look()
+	if !x.d.Done || x.problem != "" || x.d.Targets[0].Held != "Suite tofu's run https://forgejo.romaine.life/o/infra/actions/runs/490 on c3, which applied" {
+		t.Fatalf("%q %+v", x.problem, x.d)
+	}
+}
+
+// A merge whose own run applied records that, with the run, which the post names rather
+// than a bare "passed"; one whose run decided it had nothing to deliver records that (SO-4).
+func TestAPassedMainRunRecordsWhatItDelivered(t *testing.T) {
+	x := newDelivery(t, "o/infra")
+	x.n.Release, x.n.ReleaseRun = records.CheckPassed, "https://forgejo.romaine.life/o/infra/actions/runs/489"
+	x.runOn("m1", 489, "Suite default", deliveredJob("scope", "success"))
+	x.runOn("m1", 490, "Suite tofu", deliveredJob("scope", "success"), deliveredJob("apply", "success", "applied"))
+	x.look()
+	if got := x.d.Targets[0]; !x.d.Done || got.Delivered != "applied" || got.DeliveredRun != "https://forgejo.romaine.life/o/infra/actions/runs/490" {
+		t.Fatalf("%q %+v", x.problem, x.d)
+	}
+	y := newDelivery(t, "o/infra")
+	y.n.Release = records.CheckPassed
+	y.runOn("m1", 491, "Suite tofu", deliveredJob("scope", "success", "none"), deliveredJob("apply", "skipped"))
+	y.look()
+	if got := y.d.Targets[0]; !y.d.Done || got.Delivered != "none" {
+		t.Fatalf("%q %+v", y.problem, y.d)
+	}
+}
+
+// A repo whose release only runs when started has it started once a later run carries the
 // change, and that release is waited for from then, not from the merge.
 func TestAHandRunReleaseIsStartedOnceALaterRunHoldsTheChange(t *testing.T) {
 	x := newDelivery(t, "o/lib")
 	x.f.files["o/lib@main:.forgejo/workflows/release.yml"] = "on:\n  workflow_dispatch:\njobs: {}\n"
 	x.n.Release = records.CheckFailed
-	x.f.statuses["m1"] = []forgejo.Status{runStatus("CI / test (push)", "failure", 96)}
-	x.f.statuses["c2"] = []forgejo.Status{runStatus("CI / test (push)", "success", 99)}
+	x.runOn("m1", 96, "CI", deliveredJob("test", "failure"))
+	x.runOn("c2", 99, "CI", deliveredJob("test", "success"))
 	x.f.history["o/lib@main"] = []string{"c2", "m1"}
 	x.now = merged + 4*3600
 	x.look()
@@ -682,40 +731,38 @@ func TestAHandRunReleaseIsStartedOnceALaterRunHoldsTheChange(t *testing.T) {
 	}
 }
 
-// A repo the cluster runs is held by the cluster running a commit that holds the change,
-// built into its image, while the later commit's own run hasn't passed (AGT-19:
-// session-index 29).
-func TestAFailedReleaseIsHeldByTheClusterRunningALaterCommit(t *testing.T) {
+// The cluster running a later commit never carries a failed run: what Argo CD runs says
+// nothing of the failed job's work. A later run that published does (SO-4, replacing
+// AGT-19's cluster stand-in: session-index 29).
+func TestTheClusterNeverCarriesAFailedRun(t *testing.T) {
 	x := newDelivery(t, "o/index")
 	x.n.Release = records.CheckFailed
-	x.f.statuses["m1"] = []forgejo.Status{runStatus("CI / changes (push)", "failure", 64), runStatus("CI / image (push)", "skipped", 64)}
-	x.f.statuses["c2"] = []forgejo.Status{runStatus("CI / changes (push)", "success", 66), runStatus("CI / image (push)", "pending", 66)}
+	x.runOn("m1", 64, "CI", deliveredJob("changes", "failure"), deliveredJob("image", "skipped"))
+	x.runOn("c2", 66, "CI", deliveredJob("changes", "success"), deliveredJob("image", "running"))
 	x.f.history["o/index@main"] = []string{"c2", "m1"}
-	index := app("index", "o/index", "m1", "forgejo.romaine.life/o/index:aaaaaaa")
+	x.f.history["o/index@c2"] = []string{"c2", "m1"}
+	index := app("index", "o/index", "c2", "forgejo.romaine.life/o/index:c2")
+	index.OperationRevision = "c2"
 	x.onCluster(index)
 	x.look()
-	if x.problem == "" || x.d.Done {
-		t.Fatalf("held by an image built before the change: %+v", x.d)
+	if x.problem == "" || x.d.Done || x.d.Targets[0].Held != "" {
+		t.Fatalf("carried by the cluster: %q %+v", x.problem, x.d)
 	}
-	index.Sources[0].Revision, index.OperationRevision, index.Images = "c2", "c2", []string{"forgejo.romaine.life/o/index:c2"}
-	x.f.history["o/index@c2"] = []string{"c2", "m1"}
+	x.runOn("c2", 66, "CI", deliveredJob("changes", "success", "none"), deliveredJob("image", "success", "published v0.1.5"))
 	x.look()
-	if !x.d.Done || x.problem != "" || x.d.Targets[0].Held != "Argo CD's index" || !strings.Contains(x.post(), "| cluster index |") {
+	if x.d.Targets[0].Held != "CI's run https://forgejo.romaine.life/o/index/actions/runs/66 on c2, which published v0.1.5" {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 }
 
-// Once the default branch has moved past the merge commit, a later run that passed counts
-// for nothing against the failed one: it may have skipped the failed job's work (AGT-23).
-// The failed run's workflow starts afresh on the branch, which holds the merge, so nothing
-// old is replayed, and the delivery is followed from scratch, even after a look counted
-// the later run as the release.
+// Once the default branch has moved past the merge commit, a rerun starts the failed run's
+// workflow afresh on the branch, which holds the merge, so nothing old is replayed, and the
+// delivery is followed from scratch, even after a look counted a later run as carrying it.
 func TestARerunAfterTheBranchMovedOnStartsTheFailedWorkflowOnTheBranch(t *testing.T) {
 	x := newDelivery(t, "o/home")
 	x.n.Release = records.CheckFailed
-	x.f.statuses["m1"] = []forgejo.Status{runStatus("ci / powershell (push)", "failure", 771)}
-	x.f.actionRuns[771] = forgejo.Run{ID: 9001, Workflow: "ci.yml", Status: "cancelled"}
-	x.f.statuses["c2"] = []forgejo.Status{runStatus("ci / powershell (push)", "success", 774)}
+	x.runOn("m1", 771, "ci.yml", deliveredJob("powershell", "failure"))
+	x.runOn("c2", 774, "ci.yml", deliveredJob("powershell", "success"))
 	x.f.history["o/home@main"] = []string{"c2", "m1"}
 	x.look()
 	if !x.d.Done || x.d.Targets[0].Held == "" {
@@ -1596,14 +1643,14 @@ func TestAPushRunWithNoJobOnTheMergeYetIsWaitedFor(t *testing.T) {
 		t.Fatalf("delivered while its home-sync run hadn't shown: %+v", x.d)
 	}
 	x.n.Release = records.CheckFailed
-	x.f.statuses["m1"] = append(x.f.statuses["m1"], runStatus("home-sync / pcs (push)", "failure", 1836))
+	x.runOn("m1", 1836, "home-sync", deliveredJob("pcs", "failure"))
 	x.f.history["o/home@main"] = []string{"m1"}
 	x.look()
 	if x.d.Done || x.problem == "" {
 		t.Fatalf("a cancelled home-sync run was taken as delivery: %q %+v", x.problem, x.d)
 	}
 	x.f.history["o/home@main"] = []string{"c2", "m1"}
-	x.f.statuses["c2"] = []forgejo.Status{runStatus("home-sync / pcs (push)", "success", 1851)}
+	x.runOn("c2", 1851, "home-sync", deliveredJob("pcs", "success"))
 	x.look()
 	if !x.d.Done {
 		t.Fatalf("not delivered once a later home-sync run passed: %q %+v", x.problem, x.d)
@@ -1977,4 +2024,42 @@ func TestGaveUpIsOnlyTheJobsOwnWord(t *testing.T) {
 			t.Errorf("gaveUp(%q) != %v", line, want)
 		}
 	}
+}
+
+// deliveredJob is a job of a run as Forgejo's jobs list gives it, with the delivered output it
+// reported, if any.
+func deliveredJob(name, status string, delivered ...string) forgejo.Job {
+	j := forgejo.Job{Name: name, Status: status}
+	if len(delivered) > 0 {
+		j.Outputs = map[string]string{deliveredOutput: delivered[0]}
+	}
+	return j
+}
+
+// runOn puts run number of workflow on sha, with its jobs, as Forgejo's runs and jobs
+// lists give them, and the statuses its jobs write on the commit. The run's status is its
+// jobs': running while one is, else failed where one failed, else success.
+func (x *delivery) runOn(sha string, number int, workflow string, jobs ...forgejo.Job) {
+	status := "success"
+	for _, j := range jobs {
+		switch {
+		case !jobOver(j.Status):
+			status = "running"
+		case (j.Status == "failure" || j.Status == "cancelled") && status != "running":
+			status = "failure"
+		}
+	}
+	id := int64(100000 + number)
+	x.f.actionRuns[number] = forgejo.Run{ID: id, Workflow: workflow, CommitSHA: sha, Status: status, Event: "push"}
+	x.f.jobs[id] = jobs
+	kept := slices.DeleteFunc(x.f.statuses[sha], func(s forgejo.Status) bool { return runNumber(s) == number })
+	for i, j := range jobs {
+		state := j.Status
+		if !jobOver(state) {
+			state = "pending"
+		}
+		kept = append(kept, forgejo.Status{Context: workflow + " / " + j.Name + " (push)", Status: state,
+			TargetURL: fmt.Sprintf("/%s/actions/runs/%d/jobs/%d", x.n.Repo, number, i)})
+	}
+	x.f.statuses[sha] = kept
 }

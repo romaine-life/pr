@@ -490,35 +490,24 @@ func (l Look) release(n records.Note, t *records.Target, now int64) (string, err
 		if err != nil {
 			return "", err
 		}
-		held, err := l.heldLater(n, *t, branch, statuses)
+		// A failed or cancelled run is carried only by a run of its workflow that did its
+		// work: a newer run on the merge commit, or a later commit's run that delivered,
+		// or, for a workflow that only checks, ran and passed the jobs that failed (carried,
+		// SO-4). A run cancelled because a newer one replaced it failed nothing: strip-owner
+		// follows the newer one, telling only of its failure (at-home-tools run 3990,
+		// replaced by 3999; phone run 52, by 53 at the same commit; AGT-81).
+		held, _, failed, err := l.carried(n.Repo, branch, n.Merge, statuses)
 		if err != nil {
 			return "", err
 		}
-		if held == "" {
-			// A run cancelled because a newer one replaced it failed nothing: the newer
-			// run, on this commit or a later one holding it, is the release run, and
-			// strip-owner follows it, telling only of its failure (at-home-tools run
-			// 3990, replaced by 3999; phone run 52, by 53 at the same commit; AGT-81).
-			workflows, cancelled, err := l.cancelledOnly(n.Repo, statuses)
-			if err != nil {
-				return "", err
-			}
-			if !cancelled {
-				return l.releaseFailed(n, *t, branch, failedRuns(n.Repo, statuses)), nil
-			}
-			going, failed, later, err := l.successors(n.Repo, branch, n.Merge, workflows)
-			if err != nil {
-				return "", err
-			}
-			switch {
-			case len(failed) > 0 && !going:
-				return l.releaseFailed(n, *t, branch, failed), nil
-			case later == "":
-				// Still going, or nothing has replaced it yet: still followed, and late
-				// once it takes too long.
-				return "", nil
-			}
-			held = later
+		switch {
+		case held != "":
+		case len(failed) > 0:
+			return l.releaseFailed(n, *t, branch, failed), nil
+		default:
+			// Still going, or nothing has replaced a cancelled run yet: still followed, and
+			// late once it takes too long.
+			return "", nil
 		}
 		// What holds it stands in for the failed run, as if that had passed now.
 		t.Held, t.Since, release = held, now, records.CheckPassed
@@ -593,6 +582,11 @@ func (l Look) release(n records.Note, t *records.Target, now int64) (string, err
 			if t.Held == "" && n.Merge != "" {
 				unseen, err := l.unseenPushRun(t.Repo, branch, n.Merge)
 				if err != nil || unseen != "" {
+					return "", err
+				}
+				// What the runs said they delivered, which the delivered post says rather
+				// than a bare "passed": an apply, or nothing in the change to deliver (SO-4).
+				if t.Delivered, t.DeliveredRun, err = l.mainDelivered(t.Repo, n.Merge); err != nil {
 					return "", err
 				}
 			}
@@ -911,68 +905,6 @@ func workflowOf(s forgejo.Status) string {
 	return workflow
 }
 
-// heldLater is what carries the change where a run on the merge commit failed or was
-// cancelled, "" for nothing: each workflow that failed there passing in a later run on
-// branch, on a commit holding the merge, or else every Argo CD app built from the repo
-// running such a commit. A push after the merge can cancel its run, and a later PR can
-// fix what failed; either way the change goes out with that later commit, and rerunning
-// the merge commit would replay it against today's shared actions (AGT-19).
-func (l Look) heldLater(n records.Note, t records.Target, branch string, statuses []forgejo.Status) (string, error) {
-	held, err := l.laterRuns(n.Repo, branch, n.Merge, statuses)
-	if err != nil || held != "" || l.Cluster == nil {
-		return held, err
-	}
-	probe := t
-	if problem, err := l.deployed(n, &probe); err != nil || problem != "" || !probe.Deployed || len(probe.Apps) == 0 {
-		return "", err
-	}
-	return "Argo CD's " + strings.Join(probe.Apps, " and "), nil
-}
-
-// laterRuns names the runs on branch, past sha and on commits holding it, in which each
-// workflow that failed on sha passed, the earliest first; "" while any such workflow has
-// no such run.
-func (l Look) laterRuns(repo, branch, sha string, statuses []forgejo.Status) (string, error) {
-	var failed []string
-	for _, s := range statuses {
-		if _, failing, _ := tally([]forgejo.Status{s}); runNumber(s) > 0 && failing > 0 && !slices.Contains(failed, workflowOf(s)) {
-			failed = append(failed, workflowOf(s))
-		}
-	}
-	if len(failed) == 0 {
-		return "", nil
-	}
-	slices.Sort(failed)
-	commits, err := l.Forge.After(repo, branch, sha)
-	if err != nil {
-		return "", err
-	}
-	var held []string
-	for _, c := range holders(commits, sha) {
-		later, err := l.Forge.Statuses(repo, c)
-		if err != nil {
-			return "", err
-		}
-		failed = slices.DeleteFunc(failed, func(workflow string) bool {
-			var runs []forgejo.Status
-			for _, s := range later {
-				if runNumber(s) > 0 && workflowOf(s) == workflow {
-					runs = append(runs, s)
-				}
-			}
-			if pending, failing, _ := tally(runs); len(runs) == 0 || pending > 0 || failing > 0 {
-				return false
-			}
-			held = append(held, fmt.Sprintf("%s's run %s on %s", workflow, runPage(repo, runNumber(runs[0])), short(c)))
-			return true
-		})
-		if len(failed) == 0 {
-			return strings.Join(held, " and "), nil
-		}
-	}
-	return "", nil
-}
-
 // holders lists, oldest first, the commits that hold sha among those a branch gained
 // after it, which come newest first.
 func holders(commits []forgejo.Commit, sha string) []string {
@@ -1044,12 +976,14 @@ func (l Look) Rerun(n records.Note, d records.Delivery, why string) (records.Del
 	if len(failed) == 0 {
 		return l.startUnreleased(n, d, t, branch, statuses, why)
 	}
-	held, err := l.heldLater(n, *t, branch, statuses)
+	// Whether the branch has moved past the merge commit decides how, as above; not
+	// whether a later run carried the change, which a rerun is asked for despite.
+	after, err := l.Forge.After(n.Repo, branch, n.Merge)
 	if err != nil {
 		return d, nil, err
 	}
 	var ran []string
-	if held == "" {
+	if len(holders(after, n.Merge)) == 0 {
 		ran, err = l.rerunFailed(n.Repo, statuses)
 	} else {
 		ran, err = l.startFailedOn(n.Repo, branch, failed)
