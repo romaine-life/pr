@@ -3,10 +3,10 @@ module forgejo.romaine.life/romaine-life/pr
 go 1.26.1
 
 require (
-	forgejo.romaine.life/romaine-life/auth-client v0.1.0
+	forgejo.romaine.life/romaine-life/auth-client v0.1.1
 	forgejo.romaine.life/romaine-life/cluster v0.1.0
-	forgejo.romaine.life/romaine-life/forgejo-api v0.1.1
-	forgejo.romaine.life/romaine-life/netclient v0.1.1
+	forgejo.romaine.life/romaine-life/forgejo-api v0.1.2
+	forgejo.romaine.life/romaine-life/netclient v0.1.2
 	forgejo.romaine.life/romaine-life/strip-protocol v0.1.7
 	forgejo.romaine.life/romaine-life/strip-store v0.1.10
 	github.com/romaine-life/logline v0.1.6
