@@ -521,7 +521,7 @@ func readyOn(c *forgejo.Client, ref Ref, opt ReadyOptions, w io.Writer, hand fun
 	if behind, err := c.Behind(ref.Repo, pr.Base.Ref, pr.Head.SHA); err != nil {
 		return err
 	} else if behind > 0 {
-		if err := act("update the branch from "+pr.Base.Ref, func() error { return c.UpdateBranch(ref.Repo, ref.Number) }); err != nil {
+		if err := act("update the branch from "+pr.Base.Ref, func() error { return updateBranch(c, ref.Repo, ref.Number, pr.Base.Ref) }); err != nil {
 			return err
 		}
 		if !opt.DryRun {
@@ -583,6 +583,20 @@ func requireSettledForgejoChecks(statuses []forgejo.Status) error {
 
 // forgejoFresh is one pass over a Forgejo PR: record a merge or close, bring a branch
 // behind its base up to date, flag a conflict. It reports whether the PR is still open.
+// oursPrefix starts a fork's branch of our changes on an upstream version, such as
+// nelsong6/forgejo-source's ours/v17.0.1: one commit per change, never a merge commit, which
+// the fork's CI refuses (FORGEJO-75).
+const oursPrefix = "ours/"
+
+// updateBranch brings a pull request level with its base: the base merged in, except into an
+// ours/ branch, whose commits are rebased onto it instead, as merge-queue does.
+func updateBranch(c *forgejo.Client, repo string, n int, base string) error {
+	if strings.HasPrefix(base, oursPrefix) {
+		return c.Do("POST", fmt.Sprintf("/repos/%s/pulls/%d/update?style=rebase", repo, n), nil, nil)
+	}
+	return c.UpdateBranch(repo, n)
+}
+
 func forgejoFresh(ref Ref, w io.Writer, stamp func() string) bool {
 	c, err := forgejo.New()
 	if err != nil {
@@ -621,7 +635,7 @@ func forgejoFresh(ref Ref, w io.Writer, stamp func() string) bool {
 			return true
 		}
 		fmt.Fprintf(w, "%s %s behind %s: updating\n", stamp(), ref, pr.Base.Ref)
-		if err := c.UpdateBranch(ref.Repo, ref.Number); err != nil {
+		if err := updateBranch(c, ref.Repo, ref.Number, pr.Base.Ref); err != nil {
 			fmt.Fprintf(os.Stderr, "%s %s: %v\n", stamp(), ref, err)
 			return true
 		}
