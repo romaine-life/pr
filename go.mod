@@ -8,7 +8,7 @@ require (
 	forgejo.romaine.life/romaine-life/forgejo-api v0.1.3
 	forgejo.romaine.life/romaine-life/netclient v0.1.2
 	forgejo.romaine.life/romaine-life/strip-protocol v0.1.7
-	forgejo.romaine.life/romaine-life/strip-store v0.1.10
+	forgejo.romaine.life/romaine-life/strip-store v0.1.12
 	github.com/romaine-life/logline v0.1.6
 	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1
