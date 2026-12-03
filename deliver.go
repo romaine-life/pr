@@ -277,7 +277,7 @@ func (l Look) Advance(n records.Note, d records.Delivery) (records.Delivery, str
 		if t.Done {
 			continue
 		}
-		if none, err := l.noBump(n, d.Targets, t); err != nil {
+		if none, err := l.noTakeUp(n, d.Targets, t); err != nil {
 			return d, "", nil, err
 		} else if none {
 			d.Targets = slices.Delete(d.Targets, i, i+1)
@@ -1593,6 +1593,39 @@ func (l Look) bumpRefused(n records.Note, t records.Target, branch, module, vers
 		Row("waiting for", records.Code(branch)+" of "+name+" requiring "+wants+" or newer").
 		Claude("fix", "a PR of "+name+"'s own moving its go.mod to "+module+" "+version+", for what merge-queue's go command refused").
 		String(), nil
+}
+
+// noTakeUp says t, a repo on the suites listed to take a module up, is no target, as no
+// bump will ever come for it: merge-queue said the change bumps no Go user (noBump), or the
+// repo's main no longer requires the module (leftModule). Either drops it on the first look
+// that finds it, so a delivery held for one ends by itself (SO-8).
+func (l Look) noTakeUp(n records.Note, targets []records.Target, t records.Target) (bool, error) {
+	if !t.QueueBumps || t.Released || t.Needs == "" {
+		return false, nil
+	}
+	if none, err := l.noBump(n, targets, t); none || err != nil {
+		return none, err
+	}
+	return l.leftModule(t)
+}
+
+// leftModule says t's repo no longer requires the module it was listed to take up: its main's
+// go.mod is gone or names the module no more, as in a repo whose Go became Rust after the
+// change was listed (spirelens, ATT-52). merge-queue bumps only a repo that requires it.
+func (l Look) leftModule(t records.Target) (bool, error) {
+	branch, err := l.Forge.DefaultBranch(t.Repo)
+	if err != nil {
+		return false, err
+	}
+	data, err := l.Forge.File(t.Repo, branch, path.Join(t.ModPath, "go.mod"))
+	if errors.Is(err, forgejo.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	module, _, _ := strings.Cut(t.Needs, " ")
+	return required(string(data), module) == "", nil
 }
 
 // noBumpSaid begins what merge-queue says on the PR it landed when the change bumps no Go

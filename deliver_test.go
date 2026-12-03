@@ -1263,6 +1263,30 @@ func TestAChangeMergeQueueBumpsNobodyEndsWithItsRelease(t *testing.T) {
 	}
 }
 
+// A repo listed to take a module up that no longer requires it on main (its go.mod gone, its
+// Go become Rust; or the requirement dropped) gets no bump, so it is no target: the delivery
+// ends without it on the next look (SO-8). One that still requires it waits as before.
+func TestATakerThatLeftTheModuleIsDropped(t *testing.T) {
+	x := newDelivery(t, "o/lib")
+	x.release("o/lib", "v0.1.135", "m1", 20, false)
+	x.f.files["o/lib@v0.1.135:go.mod"] = "module example.com/o/lib\n"
+	x.f.repos = []string{"o/tools", "o/rusty"}
+	x.f.topics = map[string][]string{"o/tools": {"ci-go"}, "o/rusty": {"ci-go"}}
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/lib v0.1.134\n"
+	x.f.files["o/rusty@main:go.mod"] = "require example.com/o/lib v0.1.130\n"
+	x.look()
+	if len(x.d.Targets) != 3 || x.d.Done {
+		t.Fatalf("%+v", x.d.Targets)
+	}
+	delete(x.f.files, "o/rusty@main:go.mod")
+	x.f.files["o/tools@main:go.mod"] = "require example.com/o/other v0.1.0\n"
+	x.now += 60
+	x.look()
+	if !x.d.Done || len(x.d.Targets) != 1 || x.problem != "" || len(x.f.dispatched) != 0 {
+		t.Fatalf("%+v %q %q", x.d, x.problem, x.f.dispatched)
+	}
+}
+
 // A take-up strip-owner started before merge-queue wrote the bumps isn't followed as a
 // run: its target waits for main like any other on the suites, and nothing is started.
 func TestATakeUpStartedBeforeMergeQueueBumpsWaitsForMain(t *testing.T) {
