@@ -101,7 +101,7 @@ func TestADeliveryIsJudgedByItsLatestAttempt(t *testing.T) {
 				t.Fatalf("the first attempt's failure isn't told: %q %+v", x.problem, x.d)
 			}
 			for _, pc := range []string{"nelsonlaptop", "nelsonpc", "treadmill", "upstairspc"} {
-				if want := "| " + pc + " | " + refused + " |"; !strings.Contains(x.problem, want) {
+				if want := "| " + pc + " failed | " + refused + " |"; !strings.Contains(x.problem, want) {
 					t.Errorf("no %q in\n%s", want, x.problem)
 				}
 			}
@@ -189,7 +189,7 @@ func TestALatestAttemptsOwnFailureIsTold(t *testing.T) {
 	x.release(repo, tag, commit, 60, false)
 	x.now = merged + 1475
 	lookHearing(x, nil)
-	if x.d.Done || !strings.Contains(x.problem, "| treadmill | tool at-home-tools: download: HTTP 502 |") {
+	if x.d.Done || !strings.Contains(x.problem, "| treadmill failed | tool at-home-tools: download: HTTP 502 |") {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 	for _, pc := range []string{"nelsonlaptop", "nelsonpc", "upstairspc"} {
@@ -237,7 +237,7 @@ func TestAFirstReleaseEveryPCRefusedIsNotComplete(t *testing.T) {
 					t.Fatalf("complete while at-update refused it on every PC: %q %+v", x.problem, x.d)
 				}
 				for _, pc := range []string{"nelsonlaptop", "nelsonpc", "treadmill", "upstairspc"} {
-					if want := "| " + pc + " | " + c.why + " |"; !strings.Contains(x.problem, want) {
+					if want := "| " + pc + " failed | " + c.why + " |"; !strings.Contains(x.problem, want) {
 						t.Errorf("no %q in\n%s", want, x.problem)
 					}
 				}

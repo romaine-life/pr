@@ -161,10 +161,13 @@ func (l Look) onPCs(n records.Note, t *records.Target) (done bool, problem strin
 func installFailed(n records.Note, t records.Target, run *deliveryRun) string {
 	x := records.NewNotice("Install failed", n.Title, n.URL).
 		Row("release", path.Base(t.Repo)+" "+records.Link(t.Tag, t.ReleaseURL))
+	// Each PC that didn't take it, by name; why, in at-update's words, is the Claude rows'
+	// (SO-12).
+	var why [][2]string
 	for _, r := range t.PCs {
 		if r.Failed != "" && !r.Away {
-			why, _, _ := strings.Cut(strings.TrimSpace(r.Failed), "\n")
-			x.Text(r.Name, why)
+			x.Row(r.Name, "didn't take it")
+			why = append(why, r.Failure()...)
 		}
 	}
 	page, again := "", "for a fault outside the release, such as a PC that was off"
@@ -177,7 +180,10 @@ func installFailed(n records.Note, t records.Target, run *deliveryRun) string {
 		}
 		x.Row("run", name)
 	}
-	x.Row("waiting for", records.Code(t.Tool)+" "+t.Tag+" or later on each PC above")
+	x.Text("waiting for", t.Tool+" "+t.Tag+" or later on each PC above")
+	for _, w := range why {
+		x.Claude(w[0], w[1])
+	}
 	if page != "" {
 		x.Claude("log", records.Code("pull-request logs "+page+" --job "+run.job.Name)).
 			Claude("rerun", records.Code("pull-request rerun "+page+" --job "+run.job.Name)+", "+again)

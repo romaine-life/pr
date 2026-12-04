@@ -565,8 +565,8 @@ func (l Look) release(n records.Note, t *records.Target, now int64) (string, err
 			if missing != "" {
 				return records.NewNotice("Forgejo copy missing", n.Title, n.URL).
 					Text("repo", missing+", not on Forgejo").
-					Text("version", short(version)).
-					Row("waiting for", "a Forgejo copy of "+records.Code(missing)+", which the take-up reads from").
+					Text("waiting for", "a Forgejo copy of "+missing+", which the take-up reads from").
+					Claude("version", short(version)).
 					String(), err
 			}
 			return "", err
@@ -684,9 +684,9 @@ func (l Look) draftRelease(n records.Note, t records.Target, r forgejo.Release) 
 	slices.SortFunc(failed, func(a, b failedRun) int { return a.Number - b.Number })
 	x := records.NewNotice("Release unpublished", n.Title, n.URL).
 		Row("release", path.Base(t.Repo)+" "+records.Link(r.Tag, r.HTMLURL)+", still a draft").
-		Text("commit", short(r.Commit)).
 		Row("failed", runLinks(failed)).
 		Row("waiting for", "a published release holding the change").
+		Claude("commit", short(r.Commit)).
 		Claude("log", records.Code("pull-request logs "+failed[0].URL))
 	if t.Repo == n.Repo && r.Commit == n.Merge {
 		// strip-owner reruns the failed runs on the PR's own merge commit (Rerun).
@@ -710,10 +710,10 @@ func batchUnpublished(n records.Note, t records.Target, r forgejo.Release, statu
 	}
 	x := records.NewNotice("Release unpublished", n.Title, n.URL).
 		Row("release", path.Base(t.Repo)+" "+records.Link(r.Tag, r.HTMLURL)+", still a draft").
-		Text("commit", short(r.Commit)).
 		Row("batch", batchLink(*s)).
-		Text("merge-queue", s.Description).
-		Row("waiting for", "a published release holding the change")
+		Row("waiting for", "a published release holding the change").
+		Claude("commit", short(r.Commit)).
+		Said("merge-queue", s.Description)
 	if number := batchRun(*s); number != 0 {
 		x.Claude("log", records.Code("pull-request logs "+runPage(suitesRepo, number)+" --job "+records.JobDeliver))
 	}
@@ -734,14 +734,14 @@ func runLinks(runs []failedRun) string {
 // carry on from; how says what happened.
 func ownRun(n records.Note, t *records.Target, how string) *records.Notice {
 	return records.NewNotice("Run "+how, n.Title, n.URL).
-		Row("run", path.Base(t.Repo)+" "+records.Code(t.Run)+", started by strip-owner")
+		Text("run", path.Base(t.Repo)+" "+t.Run+", started by strip-owner")
 }
 
 // couldntStart is a notice that strip-owner couldn't start repo's workflow.
 func couldntStart(n records.Note, repo, workflow string, err error) string {
 	return records.NewNotice("Couldn't start run", n.Title, n.URL).
-		Row("run", path.Base(repo)+" "+records.Code(workflow)).
-		Text("Forgejo", err.Error()).
+		Text("run", path.Base(repo)+" "+workflow).
+		Said("Forgejo", err.Error()).
 		String()
 }
 
@@ -764,12 +764,12 @@ func (l Look) releaseFailed(n records.Note, t records.Target, branch string, fai
 		head = "Release failed again"
 	}
 	x := records.NewNotice(head, n.Title, n.URL).
-		Text("commit", short(n.Merge)).
 		Row("failed", runLinks(failed))
 	if t.Reran > 0 {
 		x.Text("reran for", t.RerunWhy)
 	}
-	x.Row("waiting for", "a release holding the change, or a run on "+records.Code(branch)+" passing at a commit holding it")
+	x.Text("waiting for", "a release holding the change, or a run on "+branch+" passing at a commit holding it").
+		Claude("commit", short(n.Merge))
 	if len(failed) > 0 {
 		x.Claude("log", records.Code("pull-request logs "+failed[0].URL))
 	}
@@ -1345,9 +1345,9 @@ func (l Look) onApplier(n records.Note, t *records.Target) (string, error) {
 	case r.Action == ReportFailed:
 		return records.NewNotice("Apply failed", n.Title, n.URL).
 			Text("repo", name).
-			Text("commit", short(r.To)).
-			Text(source, firstLine(r.Reason)).
-			Row("waiting for", source+" applying a commit holding the change").
+			Text("waiting for", source+" applying a commit holding the change").
+			Claude("commit", short(r.To)).
+			Said(source, firstLine(r.Reason)).
 			Claude("fix", "a new PR, for a fault in the change").
 			String(), nil
 	default:
@@ -1368,9 +1368,9 @@ func (l Look) runs(n records.Note, t records.Target, a cluster.App, want string,
 		if failed, err := holds(a.OperationRevision); err != nil || failed {
 			return "", records.NewNotice("Cluster sync "+strings.ToLower(a.Operation), n.Title, n.URL).
 				Text("app", a.Name).
-				Text("commit", short(a.OperationRevision)).
-				Text("Argo CD", firstLine(a.OperationMessage)).
 				Row("waiting for", "the cluster running a fix, from a new PR").
+				Claude("commit", short(a.OperationRevision)).
+				Said("Argo CD", firstLine(a.OperationMessage)).
 				String(), err
 		}
 	}
@@ -1385,9 +1385,9 @@ func (l Look) runs(n records.Note, t records.Target, a cluster.App, want string,
 	if len(a.Errors) > 0 {
 		return "", records.NewNotice("Cluster can't apply", n.Title, n.URL).
 			Text("app", a.Name).
-			Text("commit", short(revision)).
-			Text("Argo CD", firstLine(a.Errors[0])).
 			Row("waiting for", "the cluster running a fix, from a new PR").
+			Claude("commit", short(revision)).
+			Said("Argo CD", firstLine(a.Errors[0])).
 			String(), nil
 	}
 	if a.Sync != "Synced" {
@@ -1396,10 +1396,10 @@ func (l Look) runs(n records.Note, t records.Target, a cluster.App, want string,
 	if a.Health == "Degraded" || a.Health == "Missing" {
 		return "", records.NewNotice("Cluster unhealthy", n.Title, n.URL).
 			Text("app", a.Name).
-			Text("commit", short(revision)).
 			Text("health", a.Health).
-			Text("Argo CD", firstLine(a.HealthMessage)).
 			Row("waiting for", "the app Healthy").
+			Claude("commit", short(revision)).
+			Said("Argo CD", firstLine(a.HealthMessage)).
 			String(), nil
 	}
 	if a.Health != "Healthy" {
@@ -1498,7 +1498,7 @@ func (l Look) started(n records.Note, t *records.Target, branch, module, version
 			if err := l.Forge.Dispatch(t.Repo, t.Run, branch); err != nil {
 				return ownRun(n, t, "failed and couldn't restart").
 					Row("failed", records.Link("run", run.HTMLURL)).
-					Text("Forgejo", err.Error()).
+					Said("Forgejo", err.Error()).
 					String(), nil
 			}
 			t.Retried, t.Started = run.HTMLURL, now
@@ -1589,8 +1589,8 @@ func (l Look) bumpRefused(n records.Note, t records.Target, branch, module, vers
 	return records.NewNotice("Dependency bump failed", n.Title, n.URL).
 		Text("repo", name).
 		Text("version", wants).
-		Text("merge-queue", why).
-		Row("waiting for", records.Code(branch)+" of "+name+" requiring "+wants+" or newer").
+		Text("waiting for", branch+" of "+name+" requiring "+wants+" or newer").
+		Said("merge-queue", why).
 		Claude("fix", "a PR of "+name+"'s own moving its go.mod to "+module+" "+version+", for what merge-queue's go command refused").
 		String(), nil
 }
@@ -1735,7 +1735,8 @@ func (l Look) takeUp(n records.Note, t *records.Target, run forgejo.WorkflowRun,
 		if err := l.Forge.Dispatch(t.Repo, t.Run, branch); err != nil {
 			return takeUp("Dependency update conflicts").
 				Text("base", branch).
-				Text("restart", "strip-owner couldn't start another: "+err.Error()).
+				Row("restart", "strip-owner couldn't start another").
+				Said("Forgejo", err.Error()).
 				String(), nil
 		}
 		t.Retook, t.Started = pr.HTMLURL, now
@@ -1754,7 +1755,7 @@ func (l Look) takeUp(n records.Note, t *records.Target, run forgejo.WorkflowRun,
 	if len(failed) > 0 {
 		return takeUp("Dependency update failed").
 			Text("failed", strings.Join(failed, ", ")).
-			Row("waiting for", records.Code(branch)+" carrying the update, with "+name+"'s fix in a PR of its own").
+			Text("waiting for", branch+" carrying the update, with "+name+"'s fix in a PR of its own").
 			String(), nil
 	}
 	if t.Updated == pr.Head.SHA {
@@ -1773,7 +1774,8 @@ func (l Look) takeUp(n records.Note, t *records.Target, run forgejo.WorkflowRun,
 		}
 		return takeUp("Dependency update behind").
 			Text("base", branch+", which merges only a PR level with it").
-			Text("update", "strip-owner couldn't bring it level: "+err.Error()).
+			Row("update", "strip-owner couldn't bring it level").
+			Said("Forgejo", err.Error()).
 			String(), nil
 	}
 	t.Updated = pr.Head.SHA

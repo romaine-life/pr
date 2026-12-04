@@ -59,11 +59,11 @@ func TestGitHubLandTellsTheSessionOnlyWhatIsItsToFix(t *testing.T) {
 		problem string // "" is nothing to tell
 		write   string // the write it makes, "" for none
 	}{
-		{"conflict", map[string]any{"mergeable": "CONFLICTING"}, green, true, "**Merge conflict**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| commit | 65b0388 |\n| base | main |", ""},
+		{"conflict", map[string]any{"mergeable": "CONFLICTING"}, green, true, "**Merge conflict**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| base | main |\n| waiting for | a rebase onto main, then approval and green CI |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| commit | 65b0388 |", ""},
 		{"CI running", nil, []map[string]any{{"id": 1, "name": "ci", "status": "in_progress"}}, true, "", ""},
-		{"failed", nil, []map[string]any{{"id": 1, "name": "go test", "status": "completed", "conclusion": "failure"}}, true, "**CI failed**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| commit | 65b0388 |\n| failed | go test |", ""},
+		{"failed", nil, []map[string]any{{"id": 1, "name": "go test", "status": "completed", "conclusion": "failure"}}, true, "**CI failed**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| failed | go test |\n| waiting for | a newer push, approved and green |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| commit | 65b0388 |", ""},
 		{"changes requested", map[string]any{"reviewDecision": "CHANGES_REQUESTED", "reviews": []map[string]any{
-			{"author": map[string]string{"login": "brenden"}, "state": "CHANGES_REQUESTED"}}}, green, true, "**Changes requested**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| commit | 65b0388 |\n| by | brenden |", ""},
+			{"author": map[string]string{"login": "brenden"}, "state": "CHANGES_REQUESTED"}}}, green, true, "**Changes requested**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| by | brenden |\n| waiting for | a newer push the reviewers approve |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| commit | 65b0388 |", ""},
 		{"waiting its turn", nil, green, false, "", ""},
 		{"behind", map[string]any{"mergeStateStatus": "BEHIND"}, green, true, "", "pr update-branch 5 --repo o/r"},
 		{"awaiting approval", map[string]any{"reviewDecision": "REVIEW_REQUIRED", "mergeStateStatus": "BLOCKED"}, green, true, "", ""},
@@ -78,6 +78,7 @@ func TestGitHubLandTellsTheSessionOnlyWhatIsItsToFix(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			noLeaks(t, problem)
 			if tc.problem == "" && problem != "" || !strings.Contains(problem, tc.problem) {
 				t.Errorf("problem %q, want %q", problem, tc.problem)
 			}
@@ -126,8 +127,8 @@ func TestAGitHubMergeIsDeliveredWhenItsApplyPasses(t *testing.T) {
 	}{
 		{"applying", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"in_progress","run_started_at":"2026-11-10T10:00:00Z"}]}`, false, false, ""},
 		{"applied", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"completed","conclusion":"success","run_started_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:05:00Z"}]}`, true, true, ""},
-		{"failed", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"completed","conclusion":"failure","run_started_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:05:00Z"}]}`, true, false, "**Apply failed**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| commit | aaaaaaa |\n| state | merged, not applied |\n" +
-			"| waiting for | the repo's next merge, which carries the change; a failed apply is never rerun |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| log | `pull-request apply-watch https://github.com/o/r/pull/5` |"},
+		{"failed", `{"workflow_runs":[{"id":1,"workflow_id":9,"status":"completed","conclusion":"failure","run_started_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:05:00Z"}]}`, true, false, "**Apply failed**\n\n| | |\n|---|---|\n| PR | https://github.com/o/r/pull/5 |\n| state | merged, not applied |\n" +
+			"| waiting for | the repo's next merge, which carries the change; a failed apply is never rerun |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| commit | aaaaaaa |\n| log | `pull-request apply-watch https://github.com/o/r/pull/5` |"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeGH(t, map[string]string{
@@ -137,6 +138,7 @@ func TestAGitHubMergeIsDeliveredWhenItsApplyPasses(t *testing.T) {
 				"/runs?per_page":     `{"workflow_runs":[]}`,
 			})
 			d, problem := GitHubDelivery(merged)
+			noLeaks(t, problem)
 			if d.Done != tc.done || d.Applied != tc.ok || !strings.Contains(problem, tc.problem) || tc.problem == "" && problem != "" {
 				t.Errorf("got %+v %q", d, problem)
 			}

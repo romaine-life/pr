@@ -241,7 +241,7 @@ func TestAPCsResultIsTheLineNamingTheApp(t *testing.T) {
 		"nelsonlaptop: SSH exit 1\n"
 	x.now = merged + 500
 	x.look()
-	if x.d.Done || !strings.Contains(x.problem, "**Install failed**") || !strings.Contains(x.problem, "| nelsonlaptop | tool guitar-tabs: download: HTTP 502 |") {
+	if x.d.Done || !strings.Contains(x.problem, "**Install failed**") || !strings.Contains(x.problem, "| nelsonlaptop failed | tool guitar-tabs: download: HTTP 502 |") {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 	for _, pc := range []string{"nelsonpc", "treadmill", "upstairspc"} {
@@ -326,7 +326,7 @@ func TestAReleaseIsCompleteOnlyOnceItsRunDeliveredIt(t *testing.T) {
 				t.Fatalf("complete while at-update refused it on every PC: %q %+v", x.problem, x.d)
 			}
 			for _, pc := range []string{"nelsonpc", "upstairspc", "treadmill", "nelsonlaptop"} {
-				if want := "| " + pc + " | " + strings.ReplaceAll(c.why, `\`, `\\`) + " |"; !strings.Contains(x.problem, want) {
+				if want := "| " + pc + " failed | " + strings.ReplaceAll(c.why, `\`, `\\`) + " |"; !strings.Contains(x.problem, want) {
 					t.Errorf("no %q in\n%s", want, x.problem)
 				}
 			}
@@ -359,4 +359,5 @@ func lookHearing(x *delivery, reports []PCReport) {
 	if x.d, x.problem, _, err = l.Advance(x.n, x.d); err != nil {
 		x.t.Fatal(err)
 	}
+	noLeaks(x.t, x.problem)
 }

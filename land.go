@@ -176,9 +176,10 @@ func QueueProblem(c *forgejo.Client, ref Ref) (problem, head string, err error) 
 		return "", "", err
 	}
 	return records.NewNotice("Merge stopped", p.Title, p.HTMLURL).
-		Text("commit", short(p.Head.SHA)).
-		Text("merge-queue", stopped.Description).
-		Row("waiting for", "CI passing on a newer push, or "+records.Code("pull-request ready")+" after a fix made outside the PR").
+		Row("waiting for", "CI passing on a newer push, or the PR handed over again after a fix made outside it").
+		Claude("commit", short(p.Head.SHA)).
+		Said("merge-queue", stopped.Description).
+		Claude("ready", records.Code("pull-request ready")+", after a fix made outside the PR").
 		String(), p.Head.SHA, nil
 }
 

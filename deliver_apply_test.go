@@ -51,7 +51,7 @@ func TestANASRepoIsDeliveredWhenTheNASAppliesTheChange(t *testing.T) {
 		t.Fatalf("%+v", x.times)
 	}
 	post := x.post()
-	for _, want := range []string{"| homesvc/nas | backup applied [later](https://" + forgejo.Host + "/o/backup/commit/later) |", "| homesvc/nas backup |"} {
+	for _, want := range []string{"| homesvc/nas | backup [applied](https://" + forgejo.Host + "/o/backup/commit/later) |", "| homesvc/nas backup |"} {
 		if !strings.Contains(post, want) {
 			t.Errorf("no %q in\n%s", want, post)
 		}
@@ -73,7 +73,7 @@ func TestAFailedNASApplyOfTheChangeIsTold(t *testing.T) {
 	}
 	x.report(nasApplier, "o/backup", ReportFailed, "m1", "docker compose up: exit 1\nmore")
 	x.look()
-	for _, want := range []string{"**Apply failed**", "| repo | backup |", "| commit | m1 |", "| homesvc/nas | docker compose up: exit 1 |", "| waiting for | homesvc/nas applying a commit holding the change |"} {
+	for _, want := range []string{"**Apply failed**", "| repo | backup |", "| commit | m1 |", "| homesvc/nas said | docker compose up: exit 1 |", "| waiting for | homesvc/nas applying a commit holding the change |"} {
 		if !strings.Contains(x.problem, want) {
 			t.Errorf("no %q in\n%s", want, x.problem)
 		}
@@ -167,7 +167,7 @@ func TestAReleasedRepoWaitsForTheApplierItsTopicNames(t *testing.T) {
 	x.report(nasApplier, "o/avatar-pack", ReportApplied, "m1", "")
 	x.report("avatars/home", "o/avatar-pack", ReportFailed, "m1", "pack refused: format 2\nmore")
 	x.look()
-	for _, want := range []string{"**Apply failed**", "| repo | avatar-pack |", "| avatars/home | pack refused: format 2 |", "| waiting for | avatars/home applying a commit holding the change |"} {
+	for _, want := range []string{"**Apply failed**", "| repo | avatar-pack |", "| avatars/home said | pack refused: format 2 |", "| waiting for | avatars/home applying a commit holding the change |"} {
 		if !strings.Contains(x.problem, want) {
 			t.Errorf("no %q in\n%s", want, x.problem)
 		}

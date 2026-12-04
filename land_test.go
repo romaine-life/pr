@@ -168,7 +168,7 @@ func TestMergeQueuesFailureIsTheProblem(t *testing.T) {
 		{name: "stopped", change: func(g *queueForgejo) {
 			g.timeline = []forgejo.TimelineEvent{added("2026-11-14T10:01:00Z")}
 			g.statuses = []forgejo.Status{{Context: "ci / test", Status: "failure"}, queueStatus("failure", "CI failed: ci / test", "2026-11-14T10:06:00Z")}
-		}, want: "**Merge stopped**\n\n| | |\n|---|---|\n| PR | [x](https://pr/1) |\n| commit | abcdef1 |\n| merge-queue | CI failed: ci / test |\n| waiting for | CI passing on a newer push"},
+		}, want: "**Merge stopped**\n\n| | |\n|---|---|\n| PR | [x](https://pr/1) |\n| waiting for | CI passing on a newer push, or the PR handed over again after a fix made outside it |\n\n<!-- for-claude -->\n\n| | |\n|---|---|\n| commit | abcdef1 |\n| merge-queue said | CI failed: ci / test |"},
 		{name: "stopped in the second the label was added", change: func(g *queueForgejo) {
 			g.timeline = []forgejo.TimelineEvent{added("2026-11-14T10:01:00Z")}
 			g.statuses = []forgejo.Status{queueStatus("failure", "conflicts with main", "2026-11-14T10:01:00Z")}
@@ -196,6 +196,7 @@ func TestMergeQueuesFailureIsTheProblem(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			noLeaks(t, problem)
 			if tc.want == "" && (problem != "" || head != "") || !strings.Contains(problem, tc.want) {
 				t.Fatalf("problem %q on %q", problem, head)
 			}

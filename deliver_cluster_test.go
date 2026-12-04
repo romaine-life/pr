@@ -110,7 +110,7 @@ func TestAFailedSyncOfTheChangeIsTold(t *testing.T) {
 	a.Sync, a.Operation, a.OperationMessage = "OutOfSync", "Failed", "one or more objects failed to apply\nmore"
 	x.onCluster(a)
 	x.look()
-	if x.d.Done || !(strings.Contains(x.problem, "**Cluster sync failed**") && strings.Contains(x.problem, "| app | gateway |") && strings.Contains(x.problem, "| commit | m1 |") && strings.Contains(x.problem, "| Argo CD | one or more objects failed to apply |")) {
+	if x.d.Done || !(strings.Contains(x.problem, "**Cluster sync failed**") && strings.Contains(x.problem, "| app | gateway |") && strings.Contains(x.problem, "| commit | m1 |") && strings.Contains(x.problem, "| Argo CD said | one or more objects failed to apply |")) {
 		t.Fatalf("%+v %q", x.d, x.problem)
 	}
 }
@@ -139,7 +139,7 @@ func TestAnAppBrokenAtTheChangeIsTold(t *testing.T) {
 	}
 	a.Health, a.Errors = "Healthy", []string{"Failed to load target state: kustomize build failed"}
 	x.look()
-	if !strings.Contains(x.problem, "**Cluster can't apply**") || !strings.Contains(x.problem, "| Argo CD | Failed to load target state: kustomize build failed |") {
+	if !strings.Contains(x.problem, "**Cluster can't apply**") || !strings.Contains(x.problem, "| Argo CD said | Failed to load target state: kustomize build failed |") {
 		t.Fatal(x.problem)
 	}
 }

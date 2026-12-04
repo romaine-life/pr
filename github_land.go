@@ -94,13 +94,13 @@ func GitHubLand(ref Ref, front bool) (problem, head string, err error) {
 		return "", "", err
 	}
 	notice := func(what string) *records.Notice {
-		return records.NewNotice(what, p.Title, p.URL).Text("commit", short(head))
+		return records.NewNotice(what, p.Title, p.URL).Claude("commit", short(head))
 	}
 	switch {
 	case p.Mergeable == "CONFLICTING":
 		return notice("Merge conflict").
 			Text("base", p.BaseRefName).
-			Row("waiting for", "a rebase onto "+records.Code(p.BaseRefName)+", then approval and green CI").
+			Text("waiting for", "a rebase onto "+p.BaseRefName+", then approval and green CI").
 			String(), head, nil
 	case ci.Pending > 0 || p.Mergeable == "UNKNOWN":
 		return "", "", nil
@@ -193,9 +193,9 @@ func GitHubDelivery(n Note) (records.Delivery, string) {
 		// A failed main apply is never rerun: the change stays merged and unapplied until
 		// the repo's next merge carries it.
 		return records.Delivery{Done: true}, records.NewNotice("Apply failed", n.Title, n.URL).
-			Text("commit", short(n.Merge)).
 			Row("state", "merged, not applied").
 			Row("waiting for", "the repo's next merge, which carries the change; a failed apply is never rerun").
+			Claude("commit", short(n.Merge)).
 			Claude("log", records.Code("pull-request apply-watch "+n.URL)).
 			String()
 	}

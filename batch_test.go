@@ -159,7 +159,8 @@ func TestABatchIsFollowedPerAppToEveryPC(t *testing.T) {
 	for _, want := range []string{
 		"**Install failed**",
 		"| release | beta v0.3.0 |",
-		"| upstairspc | tool beta: download: HTTP 502 |",
+		"| upstairspc | didn't take it |",
+		"| upstairspc failed | tool beta: download: HTTP 502 |",
 		"| run | pipeline-templates [run 900](" + batchRunURL + "), job deliver, o/lib#7's batch |",
 		"`pull-request rerun " + batchRunURL + " --job deliver`",
 	} {
@@ -233,7 +234,7 @@ func TestABatchThatWontPublishADraftIsTold(t *testing.T) {
 		"**Release unpublished**",
 		"| release | alpha v0.2.0, still a draft |",
 		"| batch | [o/lib#7's batch](" + landingPR + ") |",
-		"| merge-queue | not delivered: o/lib#7's batch didn't start (workflow not found); a rerun of its release delivers it itself |",
+		"| merge-queue said | not delivered: o/lib#7's batch didn't start (workflow not found); a rerun of its release delivers it itself |",
 		"| waiting for | a published release holding the change |",
 	} {
 		if !strings.Contains(x.problem, want) {

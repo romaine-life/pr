@@ -208,12 +208,15 @@ func (x *delivery) look() {
 	if err != nil {
 		x.t.Fatal(err)
 	}
+	noLeaks(x.t, x.problem)
 	x.times = append(x.times, times...)
 }
 
 // post is the delivered post, with no usual times known.
 func (x *delivery) post() string {
-	return x.d.Post(x.n, func(string, string) int64 { return 0 }, time.Unix(x.now, 0))
+	post := x.d.Post(x.n, func(string, string) int64 { return 0 }, time.Unix(x.now, 0))
+	noLeaks(x.t, post)
+	return post
 }
 
 func (x *delivery) release(repo, tag, commit string, seconds int64, draft bool) {
@@ -300,7 +303,7 @@ func TestAHandRunReleaseIsStartedOnce(t *testing.T) {
 	}
 	x.f.runs["o/lib release.yml"] = []forgejo.WorkflowRun{{Status: "failure", HTMLURL: "https://run/4"}, {Status: "failure", HTMLURL: "https://run/3"}}
 	x.look()
-	if !(strings.Contains(x.problem, "**Run failed twice**") && strings.Contains(x.problem, "| run | lib `release.yml`, started by strip-owner |") && strings.Contains(x.problem, "[first run](https://run/3), [second run](https://run/4)")) || len(x.f.dispatched) != 2 {
+	if !(strings.Contains(x.problem, "**Run failed twice**") && strings.Contains(x.problem, "| run | lib release.yml, started by strip-owner |") && strings.Contains(x.problem, "[first run](https://run/3), [second run](https://run/4)")) || len(x.f.dispatched) != 2 {
 		t.Fatalf("%q %q", x.problem, x.f.dispatched)
 	}
 }
@@ -518,7 +521,10 @@ func TestAFailedReleaseRunIsTold(t *testing.T) {
 	x.look()
 	// The session's commands follow the post Nelson reads (ATC-178).
 	post, forClaude, _ := strings.Cut(x.problem, records.ForClaude)
-	for _, want := range []string{"**Release failed**", "| commit | m1 |", "| failed | [run 19](https://forgejo.romaine.life/o/tool/actions/runs/19) |"} {
+	if !strings.Contains(forClaude, "| commit | m1 |") {
+		t.Fatalf("the commit isn't the session's: %q", x.problem)
+	}
+	for _, want := range []string{"**Release failed**", "| failed | [run 19](https://forgejo.romaine.life/o/tool/actions/runs/19) |"} {
 		if !strings.Contains(post, want) {
 			t.Fatalf("%q lacks %q", x.problem, want)
 		}
@@ -645,7 +651,7 @@ func TestAFailedCheckIsCarriedOnlyByALaterRunThatRanTheFailedJob(t *testing.T) {
 	x.runOn("m1", 772, "home-sync", deliveredJob("home-sync", "success"))
 	x.f.history["o/home@main"] = []string{"m1"}
 	x.look()
-	if !strings.Contains(x.problem, "or a run on `main` passing at a commit holding it") || x.d.Done {
+	if !strings.Contains(x.problem, "or a run on main passing at a commit holding it") || x.d.Done {
 		t.Fatalf("%q %+v", x.problem, x.d)
 	}
 	// The next push runs it again; while that runs, and where it runs only another
@@ -988,6 +994,7 @@ func (x *delivery) lookGitHub(u Upstream, forge Forge) {
 		Usual: func(string, string) int64 { return x.usual }, Now: func() time.Time { return time.Unix(x.now, 0) }}
 	var err error
 	x.d, x.problem, _, err = l.AdvanceGitHub(x.n, x.d)
+	noLeaks(x.t, x.problem)
 	if err != nil {
 		x.t.Fatal(err)
 	}
@@ -1107,7 +1114,8 @@ func TestAGitHubChangeWaitsForForgejosCopy(t *testing.T) {
 	x.f.gone = map[string]bool{"o/lib": true}
 	x.lookGitHub(u, x.f)
 	if !strings.HasPrefix(x.problem, "**Forgejo copy missing**\n\n| | |\n|---|---|\n| PR | https://pr/7 |\n| repo | o/lib, not on Forgejo |\n"+
-		"| version | aaaaaaa |\n| waiting for | a Forgejo copy of `o/lib`, which the take-up reads from |\n\n"+records.ForClaude+"\n\n| | |\n|---|---|\n"+
+		"| waiting for | a Forgejo copy of o/lib, which the take-up reads from |\n\n"+records.ForClaude+"\n\n| | |\n|---|---|\n"+
+		"| version | aaaaaaa |\n"+
 		"| this step | Forgejo's copy of github.com/o/lib has to hold commit aaaaaaa before strip-owner starts home's take-up; ") || len(x.f.dispatched) != 0 {
 		t.Fatalf("%q %q", x.problem, x.f.dispatched)
 	}
@@ -1208,8 +1216,8 @@ func TestABumpMergeQueueCouldNotWriteIsTold(t *testing.T) {
 		"**Dependency bump failed**",
 		"| repo | tools |",
 		"| version | lib v0.1.135 |",
-		"| merge-queue | go mod tidy in the root: missing go.sum entry for module example.com/o/lib |",
-		"| waiting for | `main` of tools requiring lib v0.1.135 or newer |",
+		"| merge-queue said | go mod tidy in the root: missing go.sum entry for module example.com/o/lib |",
+		"| waiting for | main of tools requiring lib v0.1.135 or newer |",
 		"| this step | merge-queue writes tools's dependency bump to lib v0.1.135 onto its main as one commit",
 	} {
 		if !strings.Contains(x.problem, want) {
@@ -1799,8 +1807,9 @@ func TestAnInstallWaitsForEveryPCAndThePostListsEach(t *testing.T) {
 	l()
 	// A PC that failed holds the delivery: Release complete is said only once every
 	// targeted PC has the release (AGT-84).
-	if x.d.Done || !strings.Contains(x.problem, "**Install failed**") || !strings.Contains(x.problem, "| upstairspc | download: HTTP 502 |") ||
-		!strings.Contains(x.problem, "| waiting for | `tool` v1.0.4 or later on each PC above |") || strings.Contains(x.problem, "treadmill") {
+	if x.d.Done || !strings.Contains(x.problem, "**Install failed**") || !strings.Contains(x.problem, "| upstairspc | didn't take it |") ||
+		!strings.Contains(x.problem, "| upstairspc failed | download: HTTP 502 |") ||
+		!strings.Contains(x.problem, "| waiting for | tool v1.0.4 or later on each PC above |") || strings.Contains(x.problem, "treadmill") {
 		t.Fatalf("%+v %q", x.d, x.problem)
 	}
 	reports = append(reports, PCReport{PC: "upstairspc", Version: "v1.0.4", At: x.now + 50})
@@ -1979,7 +1988,7 @@ func TestAnInstallEndsWithTheReleaseRunsDelivery(t *testing.T) {
 	// The job has ended, so no PC is waited for; the one it couldn't reach is told, and
 	// holds the delivery until it takes the release (AGT-84).
 	if x.d.Done || x.d.Doing(func(string, string) int64 { return 0 }) != "installing tool v1.0.4" ||
-		!strings.Contains(x.problem, "| nelsonlaptop | not reachable, and it isn't checked out (home-sync/checked-out.json) |") ||
+		!strings.Contains(x.problem, "| nelsonlaptop failed | not reachable, and it isn't checked out (home-sync/checked-out.json) |") ||
 		!strings.Contains(x.problem, "| run | [run 1804](https://forgejo.romaine.life/o/tool/actions/runs/1804), job deliver |") ||
 		!strings.Contains(x.problem, "`pull-request rerun https://forgejo.romaine.life/o/tool/actions/runs/1804 --job deliver`") {
 		t.Fatalf("a PC the release run couldn't reach: %+v %q", x.d, x.problem)
