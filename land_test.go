@@ -233,7 +233,7 @@ func TestHandingOverSaysWhatLandingDoes(t *testing.T) {
 	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "s")
 	sayHandedOff(&out)
-	for _, want := range []string{"doesn't wake it", "closes it once none of its PRs is in flight", "notes on the work package now", "end quietly", "`strip-owner continue`"} {
+	for _, want := range []string{"doesn't wake it", "closes it once none of its PRs is in flight", "notes on the work package now", "end quietly", "`strip-owner continue <PR URL>`"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("%q lacks %q", out.String(), want)
 		}
