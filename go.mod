@@ -3,7 +3,7 @@ module forgejo.romaine.life/romaine-life/pr
 go 1.26.1
 
 require (
-	forgejo.romaine.life/romaine-life/auth-client v0.1.4
+	forgejo.romaine.life/romaine-life/auth-client v0.1.9
 	forgejo.romaine.life/romaine-life/cluster v0.1.1
 	forgejo.romaine.life/romaine-life/forgejo-api v0.1.5
 	forgejo.romaine.life/romaine-life/netclient v0.1.2
