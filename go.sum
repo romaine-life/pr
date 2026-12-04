@@ -2,8 +2,8 @@ forgejo.romaine.life/romaine-life/auth-client v0.1.9 h1:Fk9rnDaXrqDa8mE6h2BSK6lq
 forgejo.romaine.life/romaine-life/auth-client v0.1.9/go.mod h1:O2LrtQycj3RbQa9bcYNcD97499kakokzq6U7h7ZCfeE=
 forgejo.romaine.life/romaine-life/cluster v0.1.1 h1:AegkPgPs8z6BjFPjmDULJEx24lufoK2btxLcEC5YlFc=
 forgejo.romaine.life/romaine-life/cluster v0.1.1/go.mod h1:/sATBLbfzAlQAlRxfqD4BSyti/NgWoKCgricTSLtCXA=
-forgejo.romaine.life/romaine-life/forgejo-api v0.1.5 h1:E8aak/l9XkftWNpjlT/+4RznI+gX7vahvqlVCFvRtnI=
-forgejo.romaine.life/romaine-life/forgejo-api v0.1.5/go.mod h1:Oe2TyOFKoZyt/2p+eEc4HFA52q5wREyD15TJrAo8Pes=
+forgejo.romaine.life/romaine-life/forgejo-api v0.1.7 h1:8gyO9kUofaIgwBKc2nmtXZMzHjyqiTAapOiWw1+awE4=
+forgejo.romaine.life/romaine-life/forgejo-api v0.1.7/go.mod h1:Oe2TyOFKoZyt/2p+eEc4HFA52q5wREyD15TJrAo8Pes=
 forgejo.romaine.life/romaine-life/netclient v0.1.2 h1:fftF7ok2udzLffgAbDJbH6T2ZOt9fU2khj+E8W3LeM0=
 forgejo.romaine.life/romaine-life/netclient v0.1.2/go.mod h1:kBy//rRAWIAPqiZIlO2yjVmu0fLRU7D/HU3olHbGRkI=
 forgejo.romaine.life/romaine-life/strip-protocol v0.1.20 h1:NWFr2KKAsyW7gHF/EMgawzuzoUEw817liKeaiGKdIsk=
