@@ -221,7 +221,7 @@ func TestMergeQueuesStatusIsNotCI(t *testing.T) {
 }
 
 // AGT-83: a session handing a PR over is told a clean landing closes the work package
-// without waking it, and how to ask to continue; a shell, with no session, isn't.
+// without waking it, and how to choose to continue; a shell, with no session, isn't.
 func TestHandingOverSaysWhatLandingDoes(t *testing.T) {
 	var out strings.Builder
 	t.Setenv("CODEX_THREAD_ID", "")
@@ -233,7 +233,7 @@ func TestHandingOverSaysWhatLandingDoes(t *testing.T) {
 	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "s")
 	sayHandedOff(&out)
-	for _, want := range []string{"doesn't wake it", "closes it once none of its PRs is in flight", "notes on the work package now", `strip-owner approval --kind continue --reason "<why>"`} {
+	for _, want := range []string{"doesn't wake it", "closes it once none of its PRs is in flight", "notes on the work package now", "end quietly", "`strip-owner continue`"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("%q lacks %q", out.String(), want)
 		}

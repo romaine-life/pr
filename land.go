@@ -206,16 +206,18 @@ func Give(ref Ref, to string) error {
 }
 
 // HandedOff is what a session reads once its PR is handed over (AGT-83): a clean landing
-// closes the work package and wakes nobody, so the session's notes go on it now, and a
-// session that has to go on afterwards asks to continue.
+// closes the work package and wakes nobody, so the session's notes go on it now and, where
+// the release finishing means the work is done, it ends quietly. A session with more to do
+// afterwards chooses to continue itself (ATC-295, Nelson: "i don't mind if they feel like
+// continuing, they can").
 const HandedOff = "strip-owner wakes this session only for what stops the PR landing or delivering, or if it closes without landing. " +
 	"A clean landing doesn't wake it: strip-owner comments the release record on the work package the PR links and closes it once none of its PRs is in flight, " +
-	"so put this session's notes on the work package now. To be woken once this session's PRs have all landed, with their release records, and keep the work package open, ask Nelson: " +
-	`strip-owner approval --kind continue --reason "<why>"`
+	"so put this session's notes on the work package now, and where the release finishing means the work is done, end quietly. " +
+	"If this session has more to do once its PRs land, run `strip-owner continue`: it is woken once they all have, with their release records, and the work package stays open."
 
 // GivenLanding is what strip-owner give says of the PR's landing for the session given it.
 const GivenLanding = "a clean landing doesn't wake it: strip-owner comments the release record on the work package the PR links and closes it once none of its PRs is in flight, " +
-	"unless that session asked Nelson to continue (strip-owner approval --kind continue)."
+	"unless that session chose to continue (strip-owner continue)."
 
 // handOut is where Hand says HandedOff; tests replace it.
 var handOut io.Writer = os.Stdout
