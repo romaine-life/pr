@@ -51,7 +51,9 @@ func TestANASRepoIsDeliveredWhenTheNASAppliesTheChange(t *testing.T) {
 		t.Fatalf("%+v", x.times)
 	}
 	post := x.post()
-	for _, want := range []string{"| homesvc/nas | backup applied [later](https://" + forgejo.Host + "/o/backup/commit/later) |", "| homesvc/nas backup |"} {
+	// The post's row for the applier links the commit it applied; how it words it is
+	// strip-protocol's, pinned there (SO-12).
+	for _, want := range []string{"| homesvc/nas | backup ", "](https://" + forgejo.Host + "/o/backup/commit/later) |", "| homesvc/nas backup |"} {
 		if !strings.Contains(post, want) {
 			t.Errorf("no %q in\n%s", want, post)
 		}
