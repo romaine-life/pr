@@ -1,0 +1,35 @@
+[package]
+name = "pr"
+version = "0.1.0"
+edition = "2024"
+description = "The PR engine the house's pull-request tools and strip-owner run on, as the Go package forgejo.romaine.life/ordos/pr is"
+license = "MIT"
+repository = "https://forgejo.romaine.life/ordos/pr"
+publish = false
+
+[dependencies]
+# The world's language: the caller's pane, the hold option, a link handed to the PC.
+at-language = { git = "https://forgejo.romaine.life/ordos/language", tag = "v0.1.0" }
+auth-client = { git = "https://forgejo.romaine.life/ordos/auth-client", tag = "v0.1.11" }
+cluster = { git = "https://forgejo.romaine.life/ordos/cluster", tag = "v0.1.5" }
+forgejo-api = { git = "https://forgejo.romaine.life/ordos/forgejo-api", tag = "v0.1.9" }
+goflag = { git = "https://forgejo.romaine.life/ordos/goflag", tag = "v0.1.3" }
+gojson = { git = "https://forgejo.romaine.life/ordos/gojson", tag = "v0.1.0" }
+goos = { git = "https://forgejo.romaine.life/ordos/goos", tag = "v0.1.8" }
+gopath = { git = "https://forgejo.romaine.life/ordos/gopath", tag = "v0.1.4" }
+gostrings = { git = "https://forgejo.romaine.life/ordos/gostrings", tag = "v0.1.7" }
+gotime = { git = "https://forgejo.romaine.life/ordos/gotime", tag = "v0.1.7" }
+logline = { git = "https://forgejo.romaine.life/ordos/logline", tag = "v0.1.9" }
+netclient = { git = "https://forgejo.romaine.life/ordos/netclient", tag = "v0.1.8" }
+strip-protocol = { git = "https://forgejo.romaine.life/ordos/strip-protocol", tag = "v0.1.23" }
+# Go's regexp: RE2 syntax and semantics; every class is written as Go's ASCII one.
+regex = "1.12"
+# go-yaml (skipped.go reads workflow files with yaml.v3) is a port of libyaml; this is libyaml.
+libyaml-rs = "0.3"
+base64 = "0.22"
+# logline stamps a line with chrono's clock.
+chrono = "0.4"
+sha2 = "0.10"
+getrandom = "0.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
