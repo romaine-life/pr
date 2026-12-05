@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // An app's release is delivered to every home PC its manifest targets, not only this one:

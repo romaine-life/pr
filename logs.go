@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // followEvery is how often a follow asks for more. Forgejo tells nothing when a job's

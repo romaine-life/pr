@@ -28,7 +28,7 @@ func TestReadInstalledReadsAtUpdatesRecord(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(old, []byte(`[{"tool": "at-claude", "repo": "romaine-life/at-claude", "tag": "v0.1.299", "entry": "at-claude.exe"}]`), 0o644); err != nil {
+	if err := os.WriteFile(old, []byte(`[{"tool": "at-claude", "repo": "ordos/at-claude", "tag": "v0.1.299", "entry": "at-claude.exe"}]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := ReadInstalled(); err != nil || len(got) != 0 {
@@ -37,14 +37,14 @@ func TestReadInstalledReadsAtUpdatesRecord(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	record := `[{"tool": "at-claude", "repo": "romaine-life/at-claude", "tag": "v0.1.300", "entry": "at-claude.exe"},
+	record := `[{"tool": "at-claude", "repo": "ordos/at-claude", "tag": "v0.1.300", "entry": "at-claude.exe"},
 		{"tool": "spt", "repo": "romaine-life/spotify-player", "tag": "v2", "entry": "spotify_player.exe"}]`
 	if err := os.WriteFile(file, []byte(record), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ReadInstalled()
 	want := map[string]Install{
-		"romaine-life/at-claude":      {Tool: "at-claude", Repo: "romaine-life/at-claude", Tag: "v0.1.300"},
+		"ordos/at-claude":             {Tool: "at-claude", Repo: "ordos/at-claude", Tag: "v0.1.300"},
 		"romaine-life/spotify-player": {Tool: "spt", Repo: "romaine-life/spotify-player", Tag: "v2"},
 	}
 	if err != nil || !maps.Equal(got, want) {

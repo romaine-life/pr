@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // withAppliers gives the delivery appliers that report, with no report yet, and the

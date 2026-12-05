@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // githubPRAt stands up one GitHub PR for GitHubLand: the land read's own fields, and the

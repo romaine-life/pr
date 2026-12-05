@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // run runs gh and returns its output. A variable so tests can stand in for it.

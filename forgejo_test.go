@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // TestParseRefReadsEveryForm is every way a subcommand names a PR, on both hosts: the
@@ -17,7 +17,7 @@ import (
 func TestParseRefReadsEveryForm(t *testing.T) {
 	t.Setenv(ownerEnv, "")
 	gh := Ref{Repo: "romaine-life/agent-tools", Number: 236}
-	fj := Ref{Repo: "romaine-life/fzt", Number: 3, Host: forgejo.Host}
+	fj := Ref{Repo: "ordos/fzt", Number: 3, Host: forgejo.Host}
 	for _, tc := range []struct {
 		args []string
 		want Ref
@@ -29,11 +29,11 @@ func TestParseRefReadsEveryForm(t *testing.T) {
 		{[]string{"github.com/romaine-life/agent-tools", "236", "--local", "x"}, gh, 2},
 		{[]string{"https://github.com/romaine-life/agent-tools", "236"}, gh, 2},
 		{[]string{"https://github.com/romaine-life/agent-tools.git", "236"}, gh, 2},
-		{[]string{"https://forgejo.romaine.life/romaine-life/fzt/pulls/3"}, fj, 1},
-		{[]string{"https://forgejo.romaine.life/romaine-life/fzt/pulls/3/files", "--local", "x"}, fj, 1},
-		{[]string{"forgejo.romaine.life/romaine-life/fzt", "3", "--local", "x"}, fj, 2},
-		{[]string{"https://forgejo.romaine.life/romaine-life/fzt", "3"}, fj, 2},
-		{[]string{"https://forgejo.romaine.life/romaine-life/fzt/", "3"}, fj, 2},
+		{[]string{"https://forgejo.romaine.life/ordos/fzt/pulls/3"}, fj, 1},
+		{[]string{"https://forgejo.romaine.life/ordos/fzt/pulls/3/files", "--local", "x"}, fj, 1},
+		{[]string{"forgejo.romaine.life/ordos/fzt", "3", "--local", "x"}, fj, 2},
+		{[]string{"https://forgejo.romaine.life/ordos/fzt", "3"}, fj, 2},
+		{[]string{"https://forgejo.romaine.life/ordos/fzt/", "3"}, fj, 2},
 	} {
 		got, used, err := ParseRef(tc.args)
 		if err != nil || got != tc.want || used != tc.used {

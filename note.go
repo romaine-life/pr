@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 var sessionName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
@@ -15,9 +15,9 @@ var sessionName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 // Note is one PR's row in the strip, held by strip-owner.
 type Note = records.Note
 
-// Identities are what make a tool's record link to a session. A process that isn't one,
-// whatever it inherited, clears them before it reads a PR.
-var Identities = []string{"CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "TMUX", "TMUX_PANE"}
+// Identities are what make a tool's record link to a session (its pane is read only with
+// one). A process that isn't one, whatever it inherited, clears them before it reads a PR.
+var Identities = []string{"CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_CODE_SESSION_ID"}
 
 // Prefer Codex's identity over a Claude id inherited by its long-lived host.
 func CurrentSession() string {
@@ -88,7 +88,7 @@ func record(ref Ref, state, detail, title, url string, read fullRead) error {
 		title, url = v.Title, v.URL
 	}
 	return records.Call("note", Note{Host: ref.Host, Repo: ref.Repo, Number: ref.Number, Title: title, URL: url, State: state, Detail: detail,
-		Updated: time.Now().Unix(), Pane: os.Getenv("TMUX_PANE"), Session: CurrentSession(),
+		Updated: time.Now().Unix(), Pane: sessionPane(CurrentSession()), Session: CurrentSession(),
 		Head: read.head, Checks: read.checks, Opened: read.opened, Merged: read.merged,
 		CIStarted: read.stages.ciStarted, CIFinished: read.stages.ciFinished, Merge: read.stages.merge,
 		Release: read.stages.release, ReleaseStarted: read.stages.releaseStarted, Released: read.stages.released,

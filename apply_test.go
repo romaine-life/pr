@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 func TestRunsOnPushReadsTheTrigger(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // The release runs strip-owner misread on 2026-11-29 (AGT-81, AGT-84), as Forgejo answered
@@ -128,11 +128,11 @@ func TestTheRunReplacingACancelledOneIsWhatFails(t *testing.T) {
 // cancelled deliver job (AGT-81). Neither is said: 53 is the release run, and its deliver
 // job says each PC took v0.1.8, whatever cleanup line follows.
 func phoneRun53(t *testing.T, draft bool) *delivery {
-	const repo, commit = "romaine-life/phone", "070ac48288c2653815eb24d58085e88716856786"
+	const repo, commit = "ordos/phone", "070ac48288c2653815eb24d58085e88716856786"
 	x := newDelivery(t, repo)
 	x.n.Number, x.n.Merge = 10, commit
 	x.n.Release = records.CheckFailed
-	x.f.topics = map[string][]string{"romaine-life/phone": {"ci-go", "ci-release", "app", "release-go"}}
+	x.f.topics = map[string][]string{"ordos/phone": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.files[repo+"@v0.1.8:at-app.json"] = `{"schema": 1, "apps": {"phone": {"assets": {"phone.exe": "phone.exe"}, "entry": "phone.exe", "registers": {"logs": ["%LOCALAPPDATA%\\phone\\phone.log"]}}}}`
@@ -155,7 +155,7 @@ func TestARunDispatchedAtTheSameCommitPublishesTheDraft(t *testing.T) {
 	if x.problem != "" || x.d.Targets[0].Released {
 		t.Fatalf("a draft its run is still publishing is told: %q %+v", x.problem, x.d.Targets[0])
 	}
-	x.f.releases["romaine-life/phone"][0].Draft = false
+	x.f.releases["ordos/phone"][0].Draft = false
 	x.look()
 	if x.problem != "" || !x.d.Targets[0].Released {
 		t.Fatalf("published, it isn't released: %q %+v", x.problem, x.d.Targets[0])
@@ -210,9 +210,9 @@ func TestARunDispatchedAtTheSameCommitDeliversIt(t *testing.T) {
 // fzt-automate v0.1.207 on nelsonpc" when it had it). A PC whose run failed is named with
 // its at-update's own error, not the job's word of its exit.
 func TestAPCsResultIsTheLineNamingTheApp(t *testing.T) {
-	const repo = "romaine-life/guitar-tabs"
+	const repo = "ordos/guitar-tabs"
 	x := newDelivery(t, repo)
-	x.f.topics = map[string][]string{"romaine-life/guitar-tabs": {"ci-go", "ci-release", "app", "release-go"}}
+	x.f.topics = map[string][]string{"ordos/guitar-tabs": {"ci-go", "ci-release", "app", "release-go"}}
 	x.f.files[homeRepo+"@main:"+homeState] = homePCs
 	x.f.files[suitesRepo+"@main:"+checkedOut] = `[]`
 	x.f.tags[repo] = []forgejo.Tag{{Name: "v0.1.75"}}
@@ -295,8 +295,8 @@ func TestAReleaseIsCompleteOnlyOnceItsRunDeliveredIt(t *testing.T) {
 	}{
 		{"romaine-life/chrome-tab", "v0.1.0", `{"schema": 1, "apps": {"chrome-tab": {"registers": {"logs": ["%LOCALAPPDATA%\chrome-tab\chrome-tab.log"]}}}}`,
 			"romaine-life/chrome-tab at v0.1.0: at-app.json: invalid character 'c' in string escape code", 4},
-		{"romaine-life/browser-test", "v0.1.0", `{"schema": 1, "apps": {"browser-test": {"registers": {"logs": ["%LOCALAPPDATA%\browser-test\browser-test.log"]}}}}`,
-			`romaine-life/browser-test at v0.1.0: at-app.json: app browser-test: log "%LOCALAPPDATA%\browser-test\browser-test.log": a path from {current} or a %VAR%, inside it`, 5},
+		{"ordos/browser-test", "v0.1.0", `{"schema": 1, "apps": {"browser-test": {"registers": {"logs": ["%LOCALAPPDATA%\browser-test\browser-test.log"]}}}}`,
+			`ordos/browser-test at v0.1.0: at-app.json: app browser-test: log "%LOCALAPPDATA%\browser-test\browser-test.log": a path from {current} or a %VAR%, inside it`, 5},
 	} {
 		t.Run(c.repo, func(t *testing.T) {
 			x := newDelivery(t, c.repo)

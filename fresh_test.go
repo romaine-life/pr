@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // AGENT-225: while the NAS is down, Forgejo's name can lead to its public address, where

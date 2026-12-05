@@ -1,6 +1,6 @@
 package pr
 
-import "forgejo.romaine.life/romaine-life/forgejo-api"
+import "forgejo.romaine.life/ordos/forgejo-api"
 
 // KnownRun answers what a run is from the events strip-owner has applied (AGT-44), so a
 // read of a PR inside strip-owner asks Forgejo only about a run no event has told of

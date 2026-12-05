@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 func TestReadCILoadReadsEachOrgAndTheLine(t *testing.T) {
@@ -36,8 +36,8 @@ func TestReadCILoadReadsEachOrgAndTheLine(t *testing.T) {
 			if page == "1" {
 				fmt.Fprint(w, `[
 					{"number":352,"title":"A","html_url":"https://f/romaine-life/at-home-tools/pulls/352","repository":{"full_name":"romaine-life/at-home-tools"},"pull_request":{"draft":false}},
-					{"number":5,"title":"B","html_url":"https://f/nelsong6/at-tmux/pulls/5","repository":{"full_name":"nelsong6/at-tmux"},"pull_request":{"draft":false}},
-					{"number":177,"title":"draft","html_url":"https://f/nelsong6/at-tmux/pulls/177","repository":{"full_name":"nelsong6/at-tmux"},"pull_request":{"draft":true}}]`)
+					{"number":5,"title":"B","html_url":"https://f/nelsong6/at-tmux/pulls/5","repository":{"full_name":"ordos/sessions"},"pull_request":{"draft":false}},
+					{"number":177,"title":"draft","html_url":"https://f/nelsong6/at-tmux/pulls/177","repository":{"full_name":"ordos/sessions"},"pull_request":{"draft":true}}]`)
 				return
 			}
 			fmt.Fprint(w, `[]`)

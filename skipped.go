@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // A skipped job has no log: Forgejo decided from its workflow not to run it. What says

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/cluster"
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/cluster"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // onCluster gives the delivery a cluster running apps, which each test changes as Argo

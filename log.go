@@ -3,7 +3,7 @@ package pr
 import (
 	"os"
 
-	"github.com/romaine-life/logline"
+	"forgejo.romaine.life/ordos/logline"
 )
 
 // Log is where this package's few log lines go: stderr for a pull-request subcommand, strip-owner's

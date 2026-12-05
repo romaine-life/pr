@@ -14,14 +14,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	lang "forgejo.romaine.life/ordos/language/gen/go"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // Linear is where a Wiz finding's disposition is decided: the ticket that names the
@@ -360,15 +359,19 @@ func randString(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// openBrowser hands the sign-in link to the PC to open, through the world the caller runs
+// in (OutsideOpen, outside open): the browser is no longer the world's, so it outlives the
+// command that asked (kb ordos-windows-apps-handed-to-windows). Outside a world nothing
+// opens it; the link printed above is the way in.
 func openBrowser(u string) {
-	cmd := exec.Command("xdg-open", u)
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", u)
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
+	w, err := connect()
+	if err != nil {
+		return
 	}
-	cmd.Start()
+	defer w.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), worldWait)
+	defer cancel()
+	w.OutsideOpen(ctx, &lang.OutsideOpen{Program: &lang.Program{Argv: []string{u}}})
 }
 
 func (s *linearSession) initialize(ctx context.Context) error {

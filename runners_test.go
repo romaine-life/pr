@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 const (

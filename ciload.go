@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // ReadCILoad reads Forgejo's CI load (AGT-43): every job waiting and running in each

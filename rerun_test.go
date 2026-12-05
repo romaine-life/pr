@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // rerunForgejo holds run 550, API id 19347, as fzt-terminal's release run was when

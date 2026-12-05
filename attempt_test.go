@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // The deliveries strip-owner misjudged across delivery attempts (AGT-89), with the lines
@@ -209,8 +209,8 @@ func TestAFirstReleaseEveryPCRefusedIsNotComplete(t *testing.T) {
 		repo, commit, manifest, log, why, began string
 		run                                     int
 	}{
-		{"romaine-life/owner-guard", "fd63641", `{"schema": 1, "apps": {"owner-guard": {"assets": {"owner-guard.exe": "owner-guard.exe"}, "entry": "owner-guard.exe", "registers": {"logs": ["%LOCALAPPDATA%\owner-guard\owner-guard.log"]}}}}`,
-			"owner-guard-run-9-deliver.log", "romaine-life/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code", "2026-11-30T04:29:00Z", 9},
+		{"ordos/owner-guard", "fd63641", `{"schema": 1, "apps": {"owner-guard": {"assets": {"owner-guard.exe": "owner-guard.exe"}, "entry": "owner-guard.exe", "registers": {"logs": ["%LOCALAPPDATA%\owner-guard\owner-guard.log"]}}}}`,
+			"owner-guard-run-9-deliver.log", "ordos/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code", "2026-11-30T04:29:00Z", 9},
 		{"romaine-life/claude-transcripts", "8aee13d", `{"schema": 1, "apps": {"claude-transcripts": {"assets": {"claude-transcripts.exe": "claude-transcripts.exe"}, "entry": "claude-transcripts.exe", "registers": {"logs": ["%USERPROFILE%\.local\state\claude-transcripts\claude-transcripts*.log"]}}}}`,
 			"claude-transcripts-run-4-deliver.log", "romaine-life/claude-transcripts at v0.1.0: at-app.json: invalid character '.' in string escape code", "2026-11-30T04:33:04Z", 4},
 	} {

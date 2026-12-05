@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
-	"forgejo.romaine.life/romaine-life/strip-store"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-store"
 )
 
 // A Forgejo PR into the default branch is merge-queue's to land and strip-owner's to

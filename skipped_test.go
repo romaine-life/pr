@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // suiteBefore is the release suite as it stood when run 291 was made; suiteAfter, a

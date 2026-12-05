@@ -7,8 +7,8 @@ import (
 	"os"
 	"path"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // queueColor is the queue label's colour where Hand makes it: a neutral grey, since it

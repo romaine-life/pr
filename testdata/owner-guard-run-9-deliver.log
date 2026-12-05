@@ -17,11 +17,11 @@ nelsonlaptop: 2026-11-29T20:29:15.465-08:00 pid=33624 info step name="app reposi
 upstairspc: 2026-11-29T20:29:15.090-08:00 pid=27208 info step name="app repositories"
 upstairspc: 2026-11-29T20:29:15.231-08:00 pid=27208 info step name=registrations
 nelsonlaptop: 2026-11-29T20:29:15.623-08:00 pid=33624 info step name=registrations
-upstairspc: error: romaine-life/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
+upstairspc: error: ordos/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
 upstairspc: at-update --task-run: at-update reported errors
-nelsonlaptop: error: romaine-life/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
+nelsonlaptop: error: ordos/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
 nelsonlaptop: at-update --task-run: at-update reported errors
-nelsonpc: error: romaine-life/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
+nelsonpc: error: ordos/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
 nelsonpc: at-update --task-run: at-update reported errors
 treadmill: ssh: connect to host treadmill port 22: Connection timed out
 treadmill: asleep, so it was sent a wake packet
@@ -112,7 +112,7 @@ treadmill: 2026-11-29T20:29:44.981-08:00 pid=5332 info step name="signing certif
 treadmill: 2026-11-29T20:29:44.984-08:00 pid=5332 info step name="Forgejo token"
 treadmill: 2026-11-29T20:29:45.466-08:00 pid=5332 info step name="app repositories"
 treadmill: 2026-11-29T20:29:45.641-08:00 pid=5332 info step name=registrations
-treadmill: error: romaine-life/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
+treadmill: error: ordos/owner-guard at v0.1.0: at-app.json: invalid character 'o' in string escape code
 treadmill: at-update --task-run: at-update reported errors
 nelsonpc: SSH exit 1
 upstairspc: SSH exit 1

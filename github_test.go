@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/strip-protocol"
-	"forgejo.romaine.life/romaine-life/strip-store"
+	"forgejo.romaine.life/ordos/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-store"
 )
 
 // fakeGH stands in for gh: each call is answered from the first fixture whose needle the

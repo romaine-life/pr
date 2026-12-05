@@ -2,14 +2,13 @@ package pr
 
 import (
 	"errors"
-	"os"
 	"path"
 	"regexp"
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // A commit made straight to a Forgejo repo's default branch, with no PR before it, is
@@ -30,7 +29,8 @@ func HandCommit(repo, sha string) error {
 	if err != nil {
 		return err
 	}
-	n.Updated, n.Pane, n.Session = time.Now().Unix(), os.Getenv("TMUX_PANE"), CurrentSession()
+	n.Updated, n.Session = time.Now().Unix(), CurrentSession()
+	n.Pane = sessionPane(n.Session)
 	if err := records.Call("note", n, nil); err != nil {
 		return err
 	}

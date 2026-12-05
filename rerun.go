@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // Rerun reruns jobs of the target's runs: the job a URL or --job names, or else each

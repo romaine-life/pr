@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/cluster"
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/cluster"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 	"golang.org/x/mod/semver"
 )
 
@@ -1275,7 +1275,7 @@ const nasApplier = "homesvc/nas"
 // homesvcRepo is homesvc's own repo: homesvc updates itself on the NAS from its release,
 // and reports that as an apply whose commit is the release's (AHT-177). It was
 // at-home-tools' until homesvc moved to its own repo (AHT-254).
-const homesvcRepo = "romaine-life/homesvc"
+const homesvcRepo = "ordos/homesvc"
 
 // applierOf is what applies repo where it runs, "" for nothing: homesvc on the NAS for a
 // repo carrying the nas topic and for homesvc's own repo, else the source its applier-

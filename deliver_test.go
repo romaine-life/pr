@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/cluster"
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/cluster"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // forge is Forgejo as a delivery sees it, changed by each test as Forgejo would change.

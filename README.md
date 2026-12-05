@@ -5,7 +5,7 @@ request's state, waits on its CI, its hand-over to merge-queue, a loop keeping o
 following a merged PR through its release and apply to delivered, and the strip's record of
 each.
 
-- **pull-request** (romaine-life/pull-request) is its command line: `status`, `watch`,
+- **pull-request** (ordos/pull-request) is its command line: `status`, `watch`,
   `ready`, `merge`, and the PR programs that become its subcommands.
 - **strip-owner** follows each handed-over PR to delivered with it (`Look`, `ApplyReport`,
   `PCReport`), reading each repository's suites (its `ci-` topics), what applies it (the
@@ -22,14 +22,14 @@ each.
   status is pending, its install follows the batch's `deliver.yml` run in pipeline-templates
   that the status links, each PC's result read from its at-update's answer for that release,
   and a failed status leaving the draft unpublished is told.
-- **tmux-strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
+- **strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
   through it.
 
-It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/romaine-life/forgejo-api),
-the cluster through [cluster](https://forgejo.romaine.life/romaine-life/cluster), and writes the
-strip's state through [strip-protocol](https://forgejo.romaine.life/romaine-life/strip-protocol);
+It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/ordos/forgejo-api),
+the cluster through [cluster](https://forgejo.romaine.life/ordos/cluster), and writes the
+strip's state through [strip-protocol](https://forgejo.romaine.life/ordos/strip-protocol);
 its tests run a strip-owner server in process from
-[strip-store](https://forgejo.romaine.life/romaine-life/strip-store). It was agent-tools' `pr`
+[strip-store](https://forgejo.romaine.life/ordos/strip-store). It was agent-tools' `pr`
 package until shared packages got repositories of their own
 ([AGT-85](https://openproject.home.romaine.life/wp/AGT-85),
 [AHT-258](https://openproject.home.romaine.life/wp/AHT-258)).
@@ -37,7 +37,7 @@ package until shared packages got repositories of their own
 ## Using it
 
 ```text
-require forgejo.romaine.life/romaine-life/pr v0.1.0
+require forgejo.romaine.life/ordos/pr v0.1.0
 ```
 
 ## Testing

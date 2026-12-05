@@ -11,9 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
-	"forgejo.romaine.life/romaine-life/strip-store"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-store"
 )
 
 // queueForgejo is one PR, #1 on o/r, as merge-queue leaves it: its labels, the statuses
@@ -89,7 +89,6 @@ func queueStatus(state, description, at string) forgejo.Status {
 // it has none. One already in line keeps its place; one merge-queue stopped is taken out
 // and put back, which asks merge-queue to look at it again (RLAHT-3).
 func TestHandPutsAPRInMergeQueue(t *testing.T) {
-	t.Setenv("TMUX_PANE", "")
 	ci := forgejo.Status{Context: "ci / test", Status: "failure", Created: "2026-11-14T10:05:00Z"}
 	for _, tc := range []struct {
 		name   string

@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"slices"
 
-	authclient "forgejo.romaine.life/romaine-life/auth-client"
-	"forgejo.romaine.life/romaine-life/netclient"
+	authclient "forgejo.romaine.life/ordos/auth-client"
+	"forgejo.romaine.life/ordos/netclient"
 )
 
 // The work-package rule for a PR's description (HOMECFG-46, HOMECFG-56): it links its

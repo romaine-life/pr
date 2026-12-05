@@ -1,16 +1,18 @@
-module forgejo.romaine.life/romaine-life/pr
+module forgejo.romaine.life/ordos/pr
 
 go 1.26.1
 
 require (
-	forgejo.romaine.life/romaine-life/auth-client v0.1.9
-	forgejo.romaine.life/romaine-life/cluster v0.1.1
-	forgejo.romaine.life/romaine-life/forgejo-api v0.1.7
-	forgejo.romaine.life/romaine-life/netclient v0.1.2
-	forgejo.romaine.life/romaine-life/strip-protocol v0.1.22
-	forgejo.romaine.life/romaine-life/strip-store v0.1.28
-	github.com/romaine-life/logline v0.1.6
+	forgejo.romaine.life/ordos/auth-client v0.1.11
+	forgejo.romaine.life/ordos/cluster v0.1.5
+	forgejo.romaine.life/ordos/forgejo-api v0.1.9
+	forgejo.romaine.life/ordos/language v0.1.0
+	forgejo.romaine.life/ordos/logline v0.1.9
+	forgejo.romaine.life/ordos/netclient v0.1.8
+	forgejo.romaine.life/ordos/strip-protocol v0.1.23
+	forgejo.romaine.life/ordos/strip-store v0.1.29
 	golang.org/x/mod v0.42.0
+	google.golang.org/protobuf v1.36.6
 	gopkg.in/yaml.v3 v3.0.1
 )
 

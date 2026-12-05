@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // ciQueueForgejo holds org o's waiting and running jobs: o/r's run 5 with deploy waiting on

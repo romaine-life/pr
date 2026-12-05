@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // githubHand is Hand on GitHub. A head is read on strip-owner's timer, since GitHub can't

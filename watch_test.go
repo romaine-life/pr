@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
-	"forgejo.romaine.life/romaine-life/strip-store"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-store"
 )
 
 // fakeCI answers settle's questions and counts how often it was asked.

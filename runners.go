@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/forgejo-api"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // Why a home Forgejo job waits (AGT-71). Forgejo hands a waiting job to a runner that has

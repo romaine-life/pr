@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // pollEvery is the wait between polls on GitHub, and on Forgejo the longest pause while

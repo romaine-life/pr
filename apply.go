@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/strip-protocol"
+	"forgejo.romaine.life/ordos/strip-protocol"
 )
 
 // After the merge: ApplyWatch follows a merged PR's Terraform run on main, and

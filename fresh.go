@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/forgejo-api"
+	"forgejo.romaine.life/ordos/forgejo-api"
 )
 
 // Failure is what a failed read says about the PR.
