@@ -68,31 +68,7 @@ pr = { git = "https://forgejo.romaine.life/ordos/pr", tag = "<this repo's newest
 `cargo test`, against stand-in servers and an in-process strip; nothing reaches Forgejo, the
 cluster or the live strip.
 
-The comparison with the Go: in a checkout of v0.1.54, the last tag with the Go, with `CMP_DIR`
-set to an empty folder, `go test -run 'TestCompare' .` records Go's answers there, and
-`cargo test --lib compare` here (with the same `CMP_DIR`) runs each case through the crate and
-prints any difference. The recorders, at that tag:
-
-- `compare_test.go`: 76 functions over fixed edge cases and a seeded fuzz, 92,216 cases:
-  statuses and their runs, checks, logs and the lines that say why a step failed, jobs, needs,
-  reruns and their dependents, times, workflow files (yaml.v3's decode, `if:` and `needs:`,
-  triggers, titles, push filters), versions and go.mod requirements, topics, GitHub's checks,
-  state, Wiz findings and plans, apply runs, each PC's word in a delivery log, and the commits
-  that hold a merge.
-- `compare_deliver_test.go`: 600 seeded worlds (a repo's releases, tags, statuses, runs,
-  jobs and their logs, workflow and go.mod files, topics, downstream repos, merge-queue's
-  comments, take-up PRs, cluster apps, appliers' reports and the PCs' installs) that a scripted
-  Forge answers from, each followed through three looks of `Look.Advance`, then `Rerun`,
-  `RerunOpen`, `MergedNote` and `Ticket`, with every write (dispatch, rerun, cancel, branch
-  update) compared too.
-- `compare_http_test.go`: 200 seeded Forgejo sites (a PR's head statuses, runs, jobs and
-  their steps, job logs that read, are missing or fail, workflow files, the organization's
-  runners and their jobs) served by path from a stand-in, against which `logs` (a read, one
-  step, an attempt, a job by name, a follow), `times`, `runners`, `rerun`, the CI queue and the
-  failed checks' lines run: 5,000 calls, what each printed and answered compared, with every
-  write and any request Go didn't make. The Rust stand-in answers from Go's transcript.
-
-Every answer is Go's, on Windows and on Linux, except:
+Where the crate differs from the Go:
 
 - A malformed workflow file: go-yaml's scanner, a modified port of libyaml, words some parse
   errors differently, and refuses a stray tab after the first document that libyaml never
