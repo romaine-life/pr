@@ -90,7 +90,7 @@ pub(crate) fn pending_run(s: &forgejo::Status) -> i64 {
 /// merge-queue's delivery status links a landing's batch run, which is
 /// pipeline-templates' (BATCH_CONTEXT), never one of the repo whose commit it is on.
 pub(crate) fn run_number(s: &forgejo::Status) -> i64 {
-    if s.context == crate::pcwords::BATCH_CONTEXT {
+    if forgejo::is_queue_context(&s.context, crate::pcwords::BATCH_CONTEXT) {
         return 0;
     }
     match submatch(status_run(), &s.target_url) {
@@ -157,8 +157,15 @@ pub(crate) fn split_queue(
     let mut ci = Vec::new();
     let mut queue = None;
     for s in statuses {
-        if s.context == forgejo::QUEUE_CONTEXT {
-            queue = Some(s);
+        // While it is renamed anvil (MQ-41) a head can carry its status under both names:
+        // the newer says where the PR is.
+        if forgejo::is_queue_context(&s.context, forgejo::QUEUE_CONTEXT) {
+            if queue
+                .as_ref()
+                .is_none_or(|q: &forgejo::Status| forgejo::unix(&s.created) >= forgejo::unix(&q.created))
+            {
+                queue = Some(s);
+            }
         } else {
             ci.push(s);
         }
@@ -812,7 +819,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             } else {
                 format!("on {}", m.upstream.join(", "))
             };
-            let queued = m.pr.labels.iter().any(|l| l.name == forgejo::QUEUE_LABEL);
+            let queued = m.pr.labels.iter().any(|l| forgejo::is_queue_label(&l.name));
             let line = if is_draft(&m.pr) {
                 "draft, not in line"
             } else if queued {
@@ -823,7 +830,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             let statuses = c.statuses(&m.repo, &m.pr.head.sha)?;
             let test = statuses
                 .iter()
-                .find(|s| s.context == SET_TEST_CONTEXT)
+                .find(|s| forgejo::is_queue_context(&s.context, SET_TEST_CONTEXT))
                 .map_or("not run".to_string(), |s| {
                     gostrings::strings::to_upper(&s.status)
                 });
@@ -837,7 +844,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             );
             if let Some(q) = statuses
                 .iter()
-                .find(|s| s.context == forgejo::QUEUE_CONTEXT)
+                .find(|s| forgejo::is_queue_context(&s.context, forgejo::QUEUE_CONTEXT))
             {
                 say!(w, "      merge-queue: {}, {}\n", q.status, q.description);
             }

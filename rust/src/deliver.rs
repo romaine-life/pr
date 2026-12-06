@@ -674,12 +674,10 @@ const NAS_APPLIER: &str = "homesvc/nas";
 /// as an apply whose commit is the release's (AHT-177, AHT-254).
 const HOMESVC_REPO: &str = "ordos/homesvc";
 
-/// The Forgejo user merge-queue writes as: its bump commits and its comments.
-const MERGE_QUEUE_USER: &str = "merge-queue";
-
 /// What merge-queue says on the PR it landed when the change bumps no Go user of its
 /// library (MQ-14).
-const NO_BUMP_SAID: &str = "merge-queue writes no dependency bump for this change.";
+/// (after its name, merge-queue or anvil: forgejo::queue_said).
+const NO_BUMP_SAID: &str = "writes no dependency bump for this change.";
 
 /// How old a take-up PR is before an unmergeable one is a conflict: Forgejo calls a PR
 /// unmergeable while it checks a newly pushed head.
@@ -2006,14 +2004,15 @@ impl Look {
             return Ok(String::new());
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
+        // In merge-queue's name or anvil's after the rename (MQ-41).
         let prefix = format!(
-            "{MERGE_QUEUE_USER} couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
+            "couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
             t.repo
         );
         let mut why: Option<String> = None;
         for c in &comments {
-            if let Some(rest) = c.body.strip_prefix(&prefix)
-                && c.user.login == MERGE_QUEUE_USER
+            if let Some(rest) = forgejo::queue_said(&c.body).and_then(|s| s.strip_prefix(&prefix))
+                && forgejo::is_queue_user(&c.user.login)
             {
                 why = Some(rest.to_string());
             }
@@ -2085,7 +2084,7 @@ impl Look {
         let comments = self.forge().comments(&n.repo, n.number)?;
         if !comments
             .iter()
-            .any(|c| c.user.login == MERGE_QUEUE_USER && c.body.starts_with(NO_BUMP_SAID))
+            .any(|c| forgejo::is_queue_user(&c.user.login) && forgejo::queue_said(&c.body).is_some_and(|s| s.starts_with(NO_BUMP_SAID)))
         {
             return Ok(false);
         }
