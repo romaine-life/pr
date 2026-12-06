@@ -176,13 +176,39 @@ fn queue_failure(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<Option
 /// while it is in line, landed or closed. Nelson reads it in the window as much as Claude
 /// does, so it is a notice of what happened and what lands the PR. Answers (problem, head).
 pub fn queue_problem(c: &forgejo::Client, r: &Ref) -> Result<(String, String)> {
+    queue_stop(c, r).map(|s| (s.problem, s.head))
+}
+
+/// How anvil words a set member's stop when the set's test failed: the set is tested once, by
+/// its root, and every member is judged by that test (merge-queue's ciPrefix + groupContext),
+/// so every member stops for it at once.
+pub const SET_TEST_FAILED: &str = "CI failed: merge-queue / group";
+
+/// What merge-queue says stopped a Forgejo PR (queue_problem's problem and head) and, when
+/// that is its set's test failing, the set (MQ-27): every member, the root first, then by
+/// repository. The same failure stops every member at once, so whoever follows them tells it
+/// once for the set, not once per member.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stop {
+    pub problem: String,
+    pub head: String,
+    pub set: Vec<Ref>,
+}
+
+/// queue_problem with the set its failure is, when it is the set's test.
+pub fn queue_stop(c: &forgejo::Client, r: &Ref) -> Result<Stop> {
     let p = c.pr(&r.repo, r.number)?;
     if pr_state(&p) != "OPEN" {
-        return Ok((String::new(), String::new()));
+        return Ok(Stop::default());
     }
     let Some(stopped) = queue_failure(c, r, &p)? else {
-        return Ok((String::new(), String::new()));
+        return Ok(Stop::default());
     };
+    if stopped.description == SET_TEST_FAILED
+        && let (Some(set), _) = c.set(&r.repo, &p)?
+    {
+        return Ok(set_stop(&set, &stopped));
+    }
     let n = new_notice("Merge stopped", &p.title, &p.html_url)
         .text("commit", &short(&p.head.sha))
         .text("merge-queue", &stopped.description)
@@ -193,7 +219,47 @@ pub fn queue_problem(c: &forgejo::Client, r: &Ref) -> Result<(String, String)> {
                 code("pull-request ready")
             ),
         );
-    Ok((n.to_string(), p.head.sha))
+    Ok(Stop {
+        problem: n.to_string(),
+        head: p.head.sha,
+        set: Vec::new(),
+    })
+}
+
+/// The stop of a set whose test failed, the same whichever member it is read from: one notice
+/// naming every member at its head, found on the root's head, where the set's test runs.
+pub(crate) fn set_stop(set: &forgejo::Set, stopped: &forgejo::Status) -> Stop {
+    let root = set.root();
+    let mut order = vec![root];
+    order.extend(set.members.iter().filter(|m| m.id() != root.id()));
+    let mut n = new_notice("Set stopped", &root.pr.title, &root.pr.html_url)
+        .text("merge-queue", &stopped.description);
+    for m in &order {
+        n = n.text(
+            &m.id(),
+            &format!("{} {}", short(&m.pr.head.sha), m.pr.title),
+        );
+    }
+    let n = n.row(
+        "waiting for",
+        &format!(
+            "the set's test passing on a newer push of any of its pull requests, or {} on {} after a fix made outside them",
+            code("pull-request ready"),
+            root.id()
+        ),
+    );
+    Stop {
+        problem: n.to_string(),
+        head: root.pr.head.sha.clone(),
+        set: order
+            .iter()
+            .map(|m| Ref {
+                repo: m.repo.clone(),
+                number: m.pr.number,
+                host: forgejo::HOST.to_string(),
+            })
+            .collect(),
+    }
 }
 
 gojson::go_struct! {

@@ -25,6 +25,17 @@ each.
 - **strip** reads what changed on a PR (`Changed`), and **repo-read** reads repositories
   through it.
 
+A PR in a set (pull requests of different repositories that land as one, linked by Forgejo's
+issue dependencies; [MQ-13](https://openproject.home.romaine.life/wp/MQ-13),
+[MQ-27](https://openproject.home.romaine.life/wp/MQ-27)) is read as anvil reads it, through
+forgejo-api's `set`. Its Forgejo status lists the set (the Rust crate only): every member, the
+root first, with its state, whether it is in merge-queue's line, its head, what it depends on,
+the set's test (`merge-queue / group`) on that head and what merge-queue says of it; a
+repository without `anvil-sets` gets its links listed instead. `land::queue_stop` is
+`queue_problem` with the set: the set's test failing stops every member at once, so it is one
+notice, the same from each member, found on the root's head, naming the set, and strip-owner
+tells it once.
+
 It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/ordos/forgejo-api),
 the cluster through [cluster](https://forgejo.romaine.life/ordos/cluster), and writes the
 strip's state through [strip-protocol](https://forgejo.romaine.life/ordos/strip-protocol);

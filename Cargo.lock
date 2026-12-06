@@ -352,7 +352,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "forgejo-api"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/forgejo-api?tag=v0.1.9#87956ba090d829915de2bb5ccb5687b33011b9b4"
+source = "git+https://forgejo.romaine.life/ordos/forgejo-api?tag=v0.1.10#5ed251b53a1cf289dbdbd1728be6e9c97ceaeeca"
 dependencies = [
  "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
  "netclient",
@@ -1245,7 +1245,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1445,7 +1445,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1735,7 +1735,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

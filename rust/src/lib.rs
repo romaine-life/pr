@@ -53,3 +53,5 @@ mod compare_http;
 mod gore;
 mod gosemver;
 mod goyaml;
+#[cfg(test)]
+mod sets_test;

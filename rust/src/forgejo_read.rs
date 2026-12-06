@@ -256,6 +256,9 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
     if let Some(q) = &queue {
         say!(w, "  merge-queue: {}, {}\n", q.status, q.description);
     }
+    if pr.state == "open" {
+        set_lines(&c, &r.repo, &pr, w);
+    }
 
     let mut review_comments = Vec::new();
     for rv in &reviews {
@@ -747,4 +750,126 @@ pub(crate) fn forgejo_fresh(r: &Ref, w: &mut dyn Write, stamp: &dyn Fn() -> Stri
         say!(w, "{} {r} updated\n", stamp());
     }
     true
+}
+
+/// The set the PR is in (MQ-13, MQ-27), as anvil reads it: each member with its state, whether
+/// it is in merge-queue's line, its head, what it depends on, the set's test as anvil writes it
+/// on that head (merge-queue / group) and what merge-queue says of it; then each link anvil
+/// doesn't follow. A PR of a repository without anvil-sets has no set: its open links are
+/// listed as what Forgejo holds it on. Nothing for a PR with no links; a read that fails says
+/// so in place of the section.
+pub(crate) fn set_lines(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Write) {
+    if let Err(e) = write_set(c, repo, pr, w) {
+        say!(w, "\nSET: not read: {e}\n");
+    }
+}
+
+/// The set's test: the status anvil writes on every member's head (merge-queue's groupContext).
+pub(crate) const SET_TEST_CONTEXT: &str = "merge-queue / group";
+
+fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Write) -> Result<()> {
+    if !c.sets_on(repo)? {
+        let mut links = Vec::new();
+        for (kind, word) in [("dependencies", "depends on"), ("blocks", "depended on by")] {
+            let rel = if kind == "dependencies" {
+                c.dependencies(repo, pr.number)?
+            } else {
+                c.blocks(repo, pr.number)?
+            };
+            for d in rel {
+                if d.pull_request.is_some() && d.state == "open" {
+                    links.push(format!("  {word} {}  {}", d.id(), d.title));
+                }
+            }
+        }
+        if !links.is_empty() {
+            say!(
+                w,
+                "\nLINKS ({}), no set: {repo} lacks {}, so each lands alone, Forgejo holding a PR until what it depends on lands or closes:\n",
+                links.len(),
+                forgejo::SET_TOPIC
+            );
+            for l in links {
+                say!(w, "{l}\n");
+            }
+        }
+        return Ok(());
+    }
+    let (set, outside) = c.set(repo, pr)?;
+    if let Some(set) = &set {
+        let root = set.root();
+        say!(
+            w,
+            "\nSET ({}), lands as one from its root {}; its test is {SET_TEST_CONTEXT} on every head:\n",
+            set.members.len(),
+            root.id()
+        );
+        let mut order = vec![root];
+        order.extend(set.members.iter().filter(|m| m.id() != root.id()));
+        for m in order {
+            let on = if m.upstream.is_empty() {
+                "root".to_string()
+            } else {
+                format!("on {}", m.upstream.join(", "))
+            };
+            let queued = m.pr.labels.iter().any(|l| l.name == forgejo::QUEUE_LABEL);
+            let line = if is_draft(&m.pr) {
+                "draft, not in line"
+            } else if queued {
+                "in line"
+            } else {
+                "not handed over"
+            };
+            let statuses = c.statuses(&m.repo, &m.pr.head.sha)?;
+            let test = statuses
+                .iter()
+                .find(|s| s.context == SET_TEST_CONTEXT)
+                .map_or("not run".to_string(), |s| {
+                    gostrings::strings::to_upper(&s.status)
+                });
+            say!(
+                w,
+                "  {} ({on})  {}  head={}  {line}  set's test: {test}  {}\n",
+                m.id(),
+                pr_state(&m.pr),
+                short(&m.pr.head.sha),
+                m.pr.title
+            );
+            if let Some(q) = statuses
+                .iter()
+                .find(|s| s.context == forgejo::QUEUE_CONTEXT)
+            {
+                say!(w, "      merge-queue: {}, {}\n", q.status, q.description);
+            }
+        }
+    }
+    if set.is_none() && !outside.is_empty() {
+        say!(w, "\nSET: none\n");
+    }
+    for l in &outside {
+        // anvil's words for the link (merge-queue setqueue.go's outsideLink.why).
+        let why = if l.from_outside {
+            format!(
+                "{}, whose repository lacks {}, depends on {}: no companion, so {} lands without it",
+                l.from,
+                forgejo::SET_TOPIC,
+                l.to,
+                l.to
+            )
+        } else {
+            format!("{} {}", l.from, l.held())
+        };
+        say!(w, "  not in the set: {why}\n");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub(crate) fn write_set_for_test(
+    c: &forgejo::Client,
+    repo: &str,
+    pr: &forgejo::Pr,
+    w: &mut dyn Write,
+) {
+    set_lines(c, repo, pr, w)
 }
