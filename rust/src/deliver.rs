@@ -2488,30 +2488,90 @@ impl Look {
     }
 }
 
-/// at-update's record of the apps it installed on this PC, tools.json in %LOCALAPPDATA%'s
-/// at-update folder, which it rewrites after each install (AHT-231).
-pub fn installed_record() -> Result<String> {
-    let local = goos::user_cache_dir()?; // %LOCALAPPDATA%, as at-update reads it
-    Ok(gopath::join(&[
-        local,
-        "at-update".to_string(),
-        "tools.json".to_string(),
-    ]))
+/// at-update's program, in its current folder under Program Files.
+pub fn at_update_program() -> String {
+    let files = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+    gopath::join(&[&files, "at-home", "at-update", "current", "at-update.exe"])
 }
 
-/// What is installed on this PC, by repo: at-update's record (installed_record). A machine
-/// without one installs nothing.
+/// What is installed on this PC, by repo, as at-update answers `at-update list` (AU-11;
+/// its record is its own store, which nothing else reads). A machine without at-update
+/// installs nothing.
 pub fn read_installed() -> Result<HashMap<String, Install>> {
-    let file = installed_record()?;
-    let data = match goos::read_file(&file) {
-        Err(e) if goos::is_not_exist(&e) => return Ok(HashMap::new()),
-        r => r?,
-    };
-    let list: Vec<Install> =
-        gojson::unmarshal(&data).map_err(|e| Error::new(format!("{file}: {e}")))?;
+    let exe = at_update_program();
+    if std::fs::metadata(&exe).is_err() {
+        return Ok(HashMap::new());
+    }
+    let mut cmd = std::process::Command::new(&exe);
+    cmd.arg("list").stdin(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| Error::new(format!("at-update list: {e}")))?;
+    if !out.status.success() {
+        return Err(Error::new(format!(
+            "at-update list: {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
+    }
+    parse_list(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `at-update list`'s answer, by repo: each app's name, repo and tag.
+pub fn parse_list(text: &str) -> Result<HashMap<String, Install>> {
+    let table: toml::Table = text
+        .parse()
+        .map_err(|e: toml::de::Error| Error::new(format!("at-update list: {}", e.message())))?;
     let mut out = HashMap::new();
-    for i in list {
+    for (tool, app) in table {
+        let field = |k: &str| {
+            app.get(k)
+                .and_then(toml::Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let i = Install {
+            repo: field("repo"),
+            tag: field("tag"),
+            tool,
+        };
         out.insert(i.repo.clone(), i);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod list_tests {
+    /// at-update v0.1.87's answer, cut to two apps.
+    #[test]
+    fn reads_at_update_list() {
+        let text = r#"[at-claude]
+repo = "ordos/at-claude"
+tag = "v0.1.420"
+kind = "program"
+entry = "at-claude.exe"
+folder = 'C:\Program Files\at-home\at-claude\current'
+
+[[at-claude.logs]]
+app = "at-claude"
+path = '%LOCALAPPDATA%\at-claude\at-claude.log'
+
+[spirelens]
+repo = "romaine-life/spirelens"
+tag = "v0.5.16"
+kind = "sts2-mod"
+"#;
+        let got = super::parse_list(text).unwrap();
+        assert_eq!(got.len(), 2);
+        let a = &got["ordos/at-claude"];
+        assert_eq!((a.tool.as_str(), a.tag.as_str()), ("at-claude", "v0.1.420"));
+        assert_eq!(got["romaine-life/spirelens"].tag, "v0.5.16");
+        assert!(super::parse_list("").unwrap().is_empty());
+        assert!(super::parse_list("[x\n").is_err());
+    }
 }

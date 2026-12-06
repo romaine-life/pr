@@ -1,6 +1,6 @@
 [package]
 name = "pr"
-version = "0.1.58"
+version = "0.1.59"
 edition = "2024"
 description = "The PR engine the house's pull-request tools and strip-owner run on, as the Go package forgejo.romaine.life/ordos/pr is"
 license = "MIT"
@@ -22,6 +22,8 @@ gotime = { git = "https://forgejo.romaine.life/ordos/gotime" }
 logline = { git = "https://forgejo.romaine.life/ordos/logline" }
 netclient = { git = "https://forgejo.romaine.life/ordos/netclient" }
 strip-protocol = { git = "https://forgejo.romaine.life/ordos/strip-protocol" }
+# at-update list's answer (AU-11).
+toml = "0.9.12"
 # Go's regexp: RE2 syntax and semantics; every class is written as Go's ASCII one.
 regex = "1.12"
 # go-yaml (skipped.go reads workflow files with yaml.v3) is a port of libyaml; this is libyaml.
