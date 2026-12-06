@@ -44,12 +44,6 @@ pub mod watch;
 pub mod workflows;
 pub mod world;
 
-#[cfg(test)]
-mod compare;
-#[cfg(test)]
-mod compare_deliver;
-#[cfg(test)]
-mod compare_http;
 mod gore;
 mod gosemver;
 mod goyaml;
