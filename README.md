@@ -45,38 +45,33 @@ package until shared packages got repositories of their own
 ([AGT-85](https://openproject.home.romaine.life/wp/AGT-85),
 [AHT-258](https://openproject.home.romaine.life/wp/AHT-258)).
 
-## Two languages, for now
+## Using it
 
-The package is also a Rust crate, `pr` in `rust/`, ported from the Go one function at a time
-and compared with it ([ATT-134](https://openproject.home.romaine.life/wp/ATT-134), part of the
-world's move to Rust, [ATT-52](https://openproject.home.romaine.life/wp/ATT-52)). One module per
-Go file, each keeping the Go's answers, writes and error wording; Go's standard library comes
-from the shared crates (gostrings, gopath, goos, gotime, goflag, gojson). pull-request,
-repo-read, menu-save, work-item-management and strip-owner stay on the Go package until each
-converts; the last of them to move removes the Go here, the recorder staying under `testdata`.
+The crate `pr` in `rust/`, ported from the Go package one function at a time and compared with
+it ([ATT-134](https://openproject.home.romaine.life/wp/ATT-134), part of the world's move to
+Rust, [ATT-52](https://openproject.home.romaine.life/wp/ATT-52)). One module per Go file, each
+keeping the Go's answers, writes and error wording; Go's standard library comes from the shared
+crates (gostrings, gopath, goos, gotime, goflag, gojson). The Go package went with
+[ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
+v0.1.54 is the last tag with it.
 
 The crate's own pieces of Go's libraries beyond the standard one: x/mod/semver's `IsValid` and
 `Compare` (`gosemver.rs`), and yaml.v3's decode of a workflow file (`goyaml.rs`): libyaml itself
 (libyaml-rs, which go-yaml ports) read into go-yaml's nodes and decoded by go-yaml's own rules.
 
-## Using it
-
-```text
-require forgejo.romaine.life/ordos/pr v0.1.0
-```
-
 ```toml
-pr = { git = "https://forgejo.romaine.life/ordos/pr", tag = "<the latest release tag>" }
+pr = { git = "https://forgejo.romaine.life/ordos/pr", tag = "<this repo's newest tag>" }
 ```
 
 ## Testing
 
-`go test ./...`, against `httptest` servers and an in-process strip; nothing reaches Forgejo,
-the cluster or the live strip. `cargo test` runs the crate's own tests.
+`cargo test`, against stand-in servers and an in-process strip; nothing reaches Forgejo, the
+cluster or the live strip.
 
-The comparison of the two: with `CMP_DIR` set to an empty folder, `go test -run 'TestCompare'
-.` records Go's answers there, and `cargo test --lib compare` (with the same `CMP_DIR`) runs
-each case through the crate and prints any difference.
+The comparison with the Go: in a checkout of v0.1.54, the last tag with the Go, with `CMP_DIR`
+set to an empty folder, `go test -run 'TestCompare' .` records Go's answers there, and
+`cargo test --lib compare` here (with the same `CMP_DIR`) runs each case through the crate and
+prints any difference. The recorders, at that tag:
 
 - `compare_test.go`: 76 functions over fixed edge cases and a seeded fuzz, 92,216 cases:
   statuses and their runs, checks, logs and the lines that say why a step failed, jobs, needs,
@@ -116,8 +111,5 @@ Every answer is Go's, on Windows and on Linux, except:
 
 ## Shipping
 
-A library: the `release-module` topic in
-[pipeline-templates](https://forgejo.romaine.life/romaine-life/pipeline-templates)' `fleet.json`
-tags each merge that changes the code, and every fleet repository whose `go.mod` requires it
-gets a take-up. Forgejo pushes it to its public GitHub copy, which `proxy.golang.org` serves to
-builds outside CI.
+A library: the `release-module` topic tags each merge that changes the code, and a user takes
+the crate by that tag.
