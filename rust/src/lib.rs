@@ -54,4 +54,6 @@ mod gore;
 mod gosemver;
 mod goyaml;
 #[cfg(test)]
+mod pcs_test;
+#[cfg(test)]
 mod sets_test;

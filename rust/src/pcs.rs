@@ -34,8 +34,9 @@ pub fn install_source(source: &str) -> bool {
 const HOME_REPO: &str = "romaine-life/shell-config-profile-home";
 const HOME_STATE: &str = "machine/state.json";
 const CHECKED_OUT: &str = "home-sync/checked-out.json";
-/// An app's manifest at its release tag (at-update's manifest.File).
-pub(crate) const MANIFEST_FILE: &str = "at-app.json";
+/// An app's manifest at its release tag, in the order at-update reads them: at-app.toml, else
+/// at-app.json for a release that has only that (AU-12, SO-15).
+pub(crate) const MANIFEST_FILES: [&str; 2] = ["at-app.toml", "at-app.json"];
 /// Without a manifest, installed only on a PC that runs a Forgejo runner.
 const RUNNER_TOOL: &str = "forgejo-runner";
 /// A failure from before the release, for clocks that disagree.
@@ -66,8 +67,22 @@ gojson::go_struct! {
 }
 
 /// A file's bytes without a UTF-8 byte order mark in front.
-pub(crate) fn no_bom(data: &[u8]) -> &[u8] {
+fn no_bom(data: &[u8]) -> &[u8] {
     data.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(data)
+}
+
+/// A manifest file's text as the JSON it stands for: at-app.toml's tables as the JSON object
+/// at-update reads them as (the at-app crate's parse), at-app.json as written; either without
+/// a byte order mark.
+pub(crate) fn manifest_json(file: &str, data: &[u8]) -> std::result::Result<Vec<u8>, String> {
+    let data = no_bom(data);
+    if file.ends_with(".json") {
+        return Ok(data.to_vec());
+    }
+    let text = std::str::from_utf8(data).map_err(|e| format!("{file}: {e}"))?;
+    let table: toml::Table =
+        toml::from_str(text).map_err(|e| format!("{file}: {}", e.to_string().trim_end()))?;
+    serde_json::to_vec(&table).map_err(|e| format!("{file}: {e}"))
 }
 
 impl Look {
@@ -116,18 +131,15 @@ impl Look {
     /// home PC where it names none, or where the release has no manifest to say, which the
     /// second answer reports.
     fn targets(&self, repo: &str, tag: &str, tool: &str) -> Result<(Vec<String>, bool)> {
-        let data = match self.forge().file(repo, tag, MANIFEST_FILE) {
-            Err(e) if e.is_forgejo(forgejo::Kind::NotFound) => {
-                return Ok((vec!["*".into()], false));
-            }
-            Err(e) => {
-                return Err(e.wrap(format!(
-                    "which PCs {repo} {tag} goes to ({MANIFEST_FILE}): "
-                )));
-            }
-            Ok(d) => d,
+        let Some((file, data)) = self
+            .manifest_at(repo, tag)
+            .map_err(|e| e.wrap(format!("which PCs {repo} {tag} goes to: ")))?
+        else {
+            return Ok((vec!["*".into()], false));
         };
-        let m: Manifest = match gojson::unmarshal(no_bom(&data)) {
+        let read = manifest_json(file, &data)
+            .and_then(|json| gojson::unmarshal::<Manifest>(&json).map_err(|e| e.to_string()));
+        let m: Manifest = match read {
             Ok(m) => m,
             Err(e) => {
                 // at-update can't read it either, so each PC refuses the release and says why:
@@ -145,6 +157,23 @@ impl Look {
             return Ok((app.targets.clone(), true));
         }
         Ok((vec!["*".into()], true))
+    }
+
+    /// repo's manifest at tag and the file it is (MANIFEST_FILES' first the tag has); None
+    /// where it has neither. A failure names the file it was reading.
+    pub(crate) fn manifest_at(
+        &self,
+        repo: &str,
+        tag: &str,
+    ) -> Result<Option<(&'static str, Vec<u8>)>> {
+        for file in MANIFEST_FILES {
+            match self.forge().file(repo, tag, file) {
+                Err(e) if e.is_forgejo(forgejo::Kind::NotFound) => continue,
+                Err(e) => return Err(e.wrap(format!("{file}: "))),
+                Ok(d) => return Ok(Some((file, d))),
+            }
+        }
+        Ok(None)
     }
 }
 

@@ -10,7 +10,7 @@ use strip_protocol::{JOB_DELIVER, Note, PCResult, Target, code, link, new_notice
 use crate::Result;
 use crate::deliver::{Look, SUITES_REPO, at_least, run_page};
 use crate::gore::{atoi, path_base, re, submatch, text, trim};
-use crate::pcs::{INSTALLED_SKEW, MANIFEST_FILE, delivery_job, no_bom};
+use crate::pcs::{INSTALLED_SKEW, delivery_job, manifest_json};
 use crate::times::forgejo_time;
 
 impl Look {
@@ -182,10 +182,13 @@ impl Look {
     /// the app its manifest names after the repo, else its only app, else the repo's name.
     pub(crate) fn tool_of(&self, repo: &str, tag: &str) -> String {
         let name = path_base(repo);
-        let Ok(data) = self.forge().file(repo, tag, MANIFEST_FILE) else {
+        let Ok(Some((file, data))) = self.manifest_at(repo, tag) else {
             return name;
         };
-        let Ok(m) = gojson::unmarshal::<AppsOnly>(no_bom(&data)) else {
+        let Ok(json) = manifest_json(file, &data) else {
+            return name;
+        };
+        let Ok(m) = gojson::unmarshal::<AppsOnly>(&json) else {
             return name;
         };
         let apps = m.apps.unwrap_or_default();
@@ -386,7 +389,7 @@ fn install_failed(n: &Note, t: &Target, run: Option<&DeliveryRun>) -> String {
     }
     x.claude(
         "fix",
-        "a new PR, for a fault in the release, such as its at-app.json",
+        "a new PR, for a fault in the release, such as its at-app.toml",
     )
     .to_string()
 }
