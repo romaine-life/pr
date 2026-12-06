@@ -847,19 +847,9 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
         say!(w, "\nSET: none\n");
     }
     for l in &outside {
-        // anvil's words for the link (merge-queue setqueue.go's outsideLink.why).
-        let why = if l.from_outside {
-            format!(
-                "{}, whose repository lacks {}, depends on {}: no companion, so {} lands without it",
-                l.from,
-                forgejo::SET_TOPIC,
-                l.to,
-                l.to
-            )
-        } else {
-            format!("{} {}", l.from, l.held())
-        };
-        say!(w, "  not in the set: {why}\n");
+        // anvil's words for the link (merge-queue setqueue.go's outsideLink.why): to a
+        // repository without anvil-sets, or across a world's edge (MQ-31).
+        say!(w, "  not in the set: {}\n", l.why());
     }
     Ok(())
 }

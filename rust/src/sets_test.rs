@@ -54,7 +54,13 @@ fn serve(routes: HashMap<String, Value>) -> forgejo::Client {
                         .split('&')
                         .any(|kv| kv.starts_with("page=") && kv != "page=1");
                     let (status, body) = match routes.get(path) {
+                        // The repository search pages its answer's data.
+                        Some(v) if later_page && v.get("data").is_some() => {
+                            (200, json!({"ok": true, "data": []}).to_string())
+                        }
                         Some(_) if later_page => (200, "[]".to_string()),
+                        // A file's raw bytes, as /raw/ serves them.
+                        Some(Value::String(text)) => (200, text.clone()),
                         Some(v) => (200, v.to_string()),
                         None => (404, r#"{"message":"not found"}"#.to_string()),
                     };
@@ -129,6 +135,8 @@ fn set_site(queue_desc: &str) -> HashMap<String, Value> {
         "/repos/o/app/issues/5/dependencies".into(),
         link("o/lib", 2),
     );
+    // No repository carries anvil-cargo, so there is no world.
+    r.insert("/repos/search".into(), json!({"ok": true, "data": []}));
     r.insert("/repos/o/app/issues/5/blocks".into(), json!([]));
     r.insert("/repos/o/lib/issues/2/dependencies".into(), json!([]));
     r.insert("/repos/o/lib/issues/2/blocks".into(), link("o/app", 5));
@@ -175,6 +183,54 @@ fn status_lists_links_of_a_repository_outside_sets() {
         "\nLINKS (1), no set: o/app lacks anvil-sets, so each lands alone, Forgejo holding a PR until what it depends on lands or closes:\n\
          \x20 depends on o/lib#2  o/lib change\n"
     );
+}
+
+/// set_site with o/lib in o/root's world (MQ-28): o/root carries anvil-cargo, declares a world
+/// and its Cargo.lock takes o/lib's crate; o/app is outside it.
+fn world_site() -> HashMap<String, Value> {
+    let mut site = set_site(SET_TEST_FAILED);
+    site.insert(
+        "/repos/search".into(),
+        json!({"ok": true, "data": [{"full_name": "o/root", "default_branch": "main",
+            "archived": false, "topics": ["anvil-cargo"]}]}),
+    );
+    site.insert(
+        "/repos/o/root/raw/Cargo.toml".into(),
+        json!("[package]\nname = \"root\"\n\n[package.metadata.anvil]\nworld = true\n"),
+    );
+    site.insert(
+        "/repos/o/root/raw/Cargo.lock".into(),
+        json!("version = 4\n\n[[package]]\nname = \"lib\"\nversion = \"0.1.0\"\nsource = \"git+https://forgejo.romaine.life/o/lib?tag=v0.1.0#0123456\"\n"),
+    );
+    site
+}
+
+// A link across a world's edge joins no set (MQ-30, kb world-sets-whole-no-edge): read from
+// either side, status shows no set and the link in anvil's words for it (MQ-31).
+#[test]
+fn status_shows_a_link_across_a_world_edge_outside_the_set() {
+    let c = serve(world_site());
+    for (repo, n, line) in [
+        (
+            "o/app",
+            5,
+            "o/app#5 depends on o/lib#2 across o/root's world edge: no companion, so Forgejo holds it until o/lib#2 lands or closes",
+        ),
+        (
+            "o/lib",
+            2,
+            "o/app#5, across o/root's world edge, depends on o/lib#2: no companion, so o/lib#2 lands without it",
+        ),
+    ] {
+        let p = c.pr(repo, n).unwrap();
+        let mut out = Vec::new();
+        write_set_for_test(&c, repo, &p, &mut out);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!("\nSET: none\n  not in the set: {line}\n"),
+            "from {repo}"
+        );
+    }
 }
 
 #[test]
