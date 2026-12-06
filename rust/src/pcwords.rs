@@ -570,13 +570,6 @@ pub(crate) fn delivery_words(
     words
 }
 
-/// A PC's word as the comparison with Go reads it.
-#[cfg(test)]
-pub(crate) fn word_json(w: &PcWord) -> serde_json::Value {
-    serde_json::json!({"version": w.version, "up_to_date": w.up_to_date, "away": w.away, "failed": w.failed,
-        "lines": w.lines, "answered": w.answered, "answer_tag": w.answer_tag, "refused": w.refused})
-}
-
 /// The release of tool a line of a PC's at-update says it took, "" for none.
 fn took_release(t: &str, tool: &str) -> String {
     if let Some(m) = submatch(upgraded_line(), t)

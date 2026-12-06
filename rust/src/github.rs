@@ -881,14 +881,6 @@ pub(crate) fn print_plans(
     link
 }
 
-/// A finding as the comparison with Go reads it.
-#[cfg(test)]
-pub(crate) fn parse_wiz_json(c: &ReviewComment) -> serde_json::Value {
-    let w = parse_wiz(c);
-    serde_json::json!({"severity": w.severity, "rule": w.rule, "resource": w.resource, "path": w.path,
-        "line": w.line, "rule_id": w.rule_id})
-}
-
 fn parse_wiz(c: &ReviewComment) -> WizFinding {
     let mut f = WizFinding {
         id: c.id,
