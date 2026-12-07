@@ -5,7 +5,7 @@ request's state, waits on its CI, its hand-over to anvil, a loop keeping open PR
 following a merged PR through its release and apply to delivered, and the strip's record of
 each.
 
-- **pull-request** (ix/pull-request) is its command line: `status`, `watch`,
+- **pull-request** (ordos/pull-request) is its command line: `status`, `watch`,
   `ready`, `merge`, and the PR programs that become its subcommands.
 - **strip-owner** follows each handed-over PR to delivered with it (`Look`, `ApplyReport`,
   `PCReport`), reading each repository's suites (its `ci-` topics), what applies it (the
