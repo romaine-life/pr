@@ -110,7 +110,7 @@ gojson::go_struct! {
     }
 }
 
-/// One look at a GitHub PR handed over; strip-owner lands these itself, as merge-queue does
+/// One look at a GitHub PR handed over; strip-owner lands these itself, as anvil does
 /// Forgejo's. A conflict, a failed check, a Wiz finding with no disposition or requested
 /// changes is the session's to fix, found on the head returned. Waiting for CI or an
 /// approval is nobody's problem. The front PR is brought up to date with its base, and

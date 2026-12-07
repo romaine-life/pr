@@ -1,6 +1,6 @@
 //! Each home PC's word of installing a release (pcwords.go): at-update's on the activity
 //! topic, or the release run's delivery job's lines for it, and a landing's batch (MQ-11)
-//! where merge-queue holds an app release's delivery.
+//! where anvil holds an app release's delivery.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -244,7 +244,7 @@ impl Look {
     }
 
     /// The run of the landing's batch that delivers a release whose own run skipped its
-    /// deliver job, as its merge-queue delivery status says.
+    /// deliver job, as its anvil delivery status says.
     fn batch_delivery(&self, s: &forgejo::Status) -> Result<Option<DeliveryRun>> {
         let mut held = DeliveryRun {
             repo: SUITES_REPO.into(),
@@ -410,8 +410,8 @@ struct DeliveryRun {
     held: bool,
 }
 
-/// merge-queue's delivery status of a landing's batch (MQ-11).
-pub(crate) const BATCH_CONTEXT: &str = "merge-queue / delivery";
+/// anvil's delivery status of a landing's batch (MQ-11).
+pub(crate) const BATCH_CONTEXT: &str = "anvil / delivery";
 
 /// A batch run's page, as the status links it.
 fn batch_run_page() -> &'static regex::Regex {
@@ -425,7 +425,7 @@ fn batch_run_page() -> &'static regex::Regex {
     })
 }
 
-/// The landing a status's description names, by merge-queue's ID for it.
+/// The landing a status's description names, by anvil's ID for it.
 fn batch_named() -> &'static regex::Regex {
     re!(r"([^\t\n\f\r ]+)'s batch(?-u:\b)")
 }
@@ -436,11 +436,11 @@ fn answer_line() -> &'static regex::Regex {
     re!(r"^([0-9A-Za-z_.-]+/[0-9A-Za-z_.-]+) ([^\t\n\f\r ]+): (ok|failed: (.*))$")
 }
 
-/// merge-queue's delivery status among a commit's statuses, None for none.
+/// anvil's delivery status among a commit's statuses, None for none.
 pub(crate) fn batch_status(statuses: &[forgejo::Status]) -> Option<forgejo::Status> {
     statuses
         .iter()
-        .find(|s| s.context == BATCH_CONTEXT)
+        .find(|s| forgejo::is_queue_context(&s.context, BATCH_CONTEXT))
         .cloned()
 }
 

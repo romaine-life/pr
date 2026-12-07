@@ -1,7 +1,7 @@
 # pr
 
 The PR engine the house's pull-request tools and strip-owner run on: one fixed read of a pull
-request's state, waits on its CI, its hand-over to merge-queue, a loop keeping open PRs fresh,
+request's state, waits on its CI, its hand-over to anvil, a loop keeping open PRs fresh,
 following a merged PR through its release and apply to delivered, and the strip's record of
 each.
 
@@ -12,12 +12,12 @@ each.
   `nas` and `applier-<service>.<where>` topics) and which repositories a release's take-up
   reaches (the `no-take-up` topic) from its topics on Forgejo, never a list of repositories
   ([PIPT-78](https://openproject.home.romaine.life/wp/PIPT-78)). A repository on the suites
-  takes a release up by merge-queue's bump, one commit on its default branch, so strip-owner
+  takes a release up by anvil's bump, one commit on its default branch, so strip-owner
   starts nothing for it: it waits until that branch's `go.mod` requires the version or newer,
-  and tells merge-queue's comment on the landed PR when it couldn't write the bump
+  and tells anvil's comment on the landed PR when it couldn't write the bump
   ([MQ-8](https://openproject.home.romaine.life/wp/MQ-8)). One off the suites still has its
   own `dispatch.yml` started and its take-up PR followed. An app release whose commit carries
-  merge-queue's `merge-queue / delivery` status is delivered by its landing's batch
+  anvil's `anvil / delivery` status is delivered by its landing's batch
   ([MQ-11](https://openproject.home.romaine.life/wp/MQ-11)): its complete draft waits while the
   status is pending, its install follows the batch's `deliver.yml` run in pipeline-templates
   that the status links, each PC's result read from its at-update's answer for that release,
@@ -29,8 +29,8 @@ A PR in a set (pull requests of different repositories that land as one, linked 
 issue dependencies; [MQ-13](https://openproject.home.romaine.life/wp/MQ-13),
 [MQ-27](https://openproject.home.romaine.life/wp/MQ-27)) is read as anvil reads it, through
 forgejo-api's `set`. Its Forgejo status lists the set (the Rust crate only): every member, the
-root first, with its state, whether it is in merge-queue's line, its head, what it depends on,
-the set's test (`merge-queue / group`) on that head and what merge-queue says of it; a
+root first, with its state, whether it is in anvil's line, its head, what it depends on,
+the set's test (`anvil / group`) on that head and what anvil says of it; a
 repository without `anvil-sets` gets its links listed instead. `land::queue_stop` is
 `queue_problem` with the set: the set's test failing stops every member at once, so it is one
 notice, the same from each member, found on the root's head, naming the set, and strip-owner

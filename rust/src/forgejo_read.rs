@@ -87,10 +87,10 @@ pub(crate) fn pending_run(s: &forgejo::Status) -> i64 {
 }
 
 /// The run number a status names, 0 for one that names no run of the commit's own repo:
-/// merge-queue's delivery status links a landing's batch run, which is
+/// anvil's delivery status links a landing's batch run, which is
 /// pipeline-templates' (BATCH_CONTEXT), never one of the repo whose commit it is on.
 pub(crate) fn run_number(s: &forgejo::Status) -> i64 {
-    if s.context == crate::pcwords::BATCH_CONTEXT {
+    if forgejo::is_queue_context(&s.context, crate::pcwords::BATCH_CONTEXT) {
         return 0;
     }
     match submatch(status_run(), &s.target_url) {
@@ -149,7 +149,7 @@ pub(crate) fn mark_abandoned(
     Ok(statuses)
 }
 
-/// Takes merge-queue's own status out of a commit's statuses: it says where a queued PR
+/// Takes anvil's own status out of a commit's statuses: it says where a queued PR
 /// is in line or why it stopped, and is never CI.
 pub(crate) fn split_queue(
     statuses: Vec<forgejo::Status>,
@@ -157,8 +157,13 @@ pub(crate) fn split_queue(
     let mut ci = Vec::new();
     let mut queue = None;
     for s in statuses {
-        if s.context == forgejo::QUEUE_CONTEXT {
-            queue = Some(s);
+        // A head can carry anvil's status under both names while anvil switches from merge-queue's names (MQ-41; forgejo-api's rollout readers): the newer says where it is.
+        if forgejo::is_queue_context(&s.context, forgejo::QUEUE_CONTEXT) {
+            if queue.as_ref().is_none_or(|q: &forgejo::Status| {
+                forgejo::unix(&s.created) >= forgejo::unix(&q.created)
+            }) {
+                queue = Some(s);
+            }
         } else {
             ci.push(s);
         }
@@ -167,7 +172,7 @@ pub(crate) fn split_queue(
 }
 
 /// The CI statuses on sha with the abandoned ones marked, so the wait, the read and
-/// pull-request ready's refusal all see the same thing, and merge-queue's status apart.
+/// pull-request ready's refusal all see the same thing, and anvil's status apart.
 pub(crate) fn head_statuses(
     c: &forgejo::Client,
     repo: &str,
@@ -254,7 +259,7 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
     }
     crate::logs::write_failures(&c, &r.repo, &statuses, w);
     if let Some(q) = &queue {
-        say!(w, "  merge-queue: {}, {}\n", q.status, q.description);
+        say!(w, "  anvil: {}, {}\n", q.status, q.description);
     }
     if pr.state == "open" {
         set_lines(&c, &r.repo, &pr, w);
@@ -329,7 +334,7 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
         && q.status == "pending"
         && pr.state == "open"
     {
-        // Where merge-queue has it ("2nd in line, behind #41: its title", linking #41); why
+        // Where anvil has it ("2nd in line, behind #41: its title", linking #41); why
         // it stopped is the session's to hear from strip-owner, which reads whether that
         // still counts.
         d = format!("{d} · {}", q.description);
@@ -511,9 +516,9 @@ pub(crate) fn land_or_merged(c: &forgejo::Client, r: &Ref, head: &str) -> Result
 }
 
 /// ready for Forgejo. With auto_merge, a PR into the default branch is handed over (hand),
-/// as pull-request create hands one, so merge-queue lands it in its repo's order and
+/// as pull-request create hands one, so anvil lands it in its repo's order and
 /// strip-owner follows it to delivered: merging it here left a release that only runs when
-/// started unstarted (AHT-112). Handing over one already handed over asks merge-queue for a
+/// started unstarted (AHT-112). Handing over one already handed over asks anvil for a
 /// fresh look at it (RLAHT-3). Otherwise (a stacked PR, or auto_merge off) it refuses
 /// unpushed local commits, brings the branch up to date with its base, waits for CI, refuses
 /// a failed check, drops the WIP prefix and, with auto_merge, lands the verified head. That
@@ -569,12 +574,12 @@ pub(crate) fn ready_on(
     };
     if opt.auto_merge && to_default {
         drop_wip(w, &pr)?;
-        act(w, "hand it to merge-queue", &mut || hand(r))
+        act(w, "hand it to anvil", &mut || hand(r))
             .map_err(|e| e.wrap("not handed over, so nothing lands it: "))?;
         if !opt.dry_run {
             say!(
                 w,
-                "merge-queue lands this PR once CI passes, and strip-owner follows it to its release: nothing to wait for\n"
+                "anvil lands this PR once CI passes, and strip-owner follows it to its release: nothing to wait for\n"
             );
             crate::land::say_handed_off(w);
         }
@@ -661,7 +666,7 @@ pub(crate) fn require_settled_forgejo_checks(statuses: &[forgejo::Status]) -> Re
 const OURS_PREFIX: &str = "ours/";
 
 /// Brings a pull request level with its base: the base merged in, except into an ours/
-/// branch, whose commits are rebased onto it instead, as merge-queue does.
+/// branch, whose commits are rebased onto it instead, as anvil does.
 pub(crate) fn update_branch(c: &forgejo::Client, repo: &str, n: i64, base: &str) -> Result<()> {
     if base.starts_with(OURS_PREFIX) {
         return Ok(c.request(
@@ -753,8 +758,8 @@ pub(crate) fn forgejo_fresh(r: &Ref, w: &mut dyn Write, stamp: &dyn Fn() -> Stri
 }
 
 /// The set the PR is in (MQ-13, MQ-27), as anvil reads it: each member with its state, whether
-/// it is in merge-queue's line, its head, what it depends on, the set's test as anvil writes it
-/// on that head (merge-queue / group) and what merge-queue says of it; then each link anvil
+/// it is in anvil's line, its head, what it depends on, the set's test as anvil writes it
+/// on that head (anvil / group) and what anvil says of it; then each link anvil
 /// doesn't follow. A PR of a repository without anvil-sets has no set: its open links are
 /// listed as what Forgejo holds it on. Nothing for a PR with no links; a read that fails says
 /// so in place of the section.
@@ -764,8 +769,8 @@ pub(crate) fn set_lines(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &m
     }
 }
 
-/// The set's test: the status anvil writes on every member's head (merge-queue's groupContext).
-pub(crate) const SET_TEST_CONTEXT: &str = "merge-queue / group";
+/// The set's test: the status anvil writes on every member's head (anvil's groupContext).
+pub(crate) const SET_TEST_CONTEXT: &str = "anvil / group";
 
 fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Write) -> Result<()> {
     if !c.sets_on(repo)? {
@@ -812,7 +817,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             } else {
                 format!("on {}", m.upstream.join(", "))
             };
-            let queued = m.pr.labels.iter().any(|l| l.name == forgejo::QUEUE_LABEL);
+            let queued = m.pr.labels.iter().any(|l| forgejo::is_queue_label(&l.name));
             let line = if is_draft(&m.pr) {
                 "draft, not in line"
             } else if queued {
@@ -823,7 +828,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             let statuses = c.statuses(&m.repo, &m.pr.head.sha)?;
             let test = statuses
                 .iter()
-                .find(|s| s.context == SET_TEST_CONTEXT)
+                .find(|s| forgejo::is_queue_context(&s.context, SET_TEST_CONTEXT))
                 .map_or("not run".to_string(), |s| {
                     gostrings::strings::to_upper(&s.status)
                 });
@@ -837,9 +842,9 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             );
             if let Some(q) = statuses
                 .iter()
-                .find(|s| s.context == forgejo::QUEUE_CONTEXT)
+                .find(|s| forgejo::is_queue_context(&s.context, forgejo::QUEUE_CONTEXT))
             {
-                say!(w, "      merge-queue: {}, {}\n", q.status, q.description);
+                say!(w, "      anvil: {}, {}\n", q.status, q.description);
             }
         }
     }
@@ -847,7 +852,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
         say!(w, "\nSET: none\n");
     }
     for l in &outside {
-        // anvil's words for the link (merge-queue setqueue.go's outsideLink.why): to a
+        // anvil's words for the link (anvil setqueue.go's outsideLink.why): to a
         // repository without anvil-sets, or across a world's edge (MQ-31).
         say!(w, "  not in the set: {}\n", l.why());
     }

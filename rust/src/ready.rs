@@ -72,7 +72,7 @@ gojson::go_struct! {
 /// unless auto_merge is off (a stacked child), arm squash auto-merge with branch deletion on
 /// GitHub if the repo allows it; print status; and, not stacked, hand it to strip-owner
 /// (hand), which lands it and follows it to delivered. On Forgejo a PR into the default
-/// branch is handed to merge-queue instead (forgejo_ready). dry_run does the reads and
+/// branch is handed to anvil instead (forgejo_ready). dry_run does the reads and
 /// prints the writes it would make.
 pub fn ready(r: &Ref, opt: &ReadyOptions, w: &mut dyn Write) -> Result<()> {
     if r.on_forgejo() {
