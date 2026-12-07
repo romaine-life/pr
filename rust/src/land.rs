@@ -119,7 +119,7 @@ pub(crate) fn hand_on(c: &forgejo::Client, r: &Ref) -> Result<()> {
 /// gets landed (RLAHT-3). One already in line keeps its place, which is when the label was
 /// last added.
 fn enqueue(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<()> {
-    if let Some(l) = p.labels.iter().find(|l| l.name == forgejo::QUEUE_LABEL) {
+    if let Some(l) = p.labels.iter().find(|l| forgejo::is_queue_label(&l.name)) {
         if queue_failure(c, r, p)?.is_none() {
             return Ok(());
         }
@@ -160,7 +160,7 @@ fn queue_failure(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<Option
             && e.body == "1"
             && e.label
                 .as_ref()
-                .is_some_and(|l| l.name == forgejo::QUEUE_LABEL)
+                .is_some_and(|l| forgejo::is_queue_label(&l.name))
         {
             added = added.max(forgejo::unix(&e.created));
         }
@@ -184,6 +184,13 @@ pub fn queue_problem(c: &forgejo::Client, r: &Ref) -> Result<(String, String)> {
 /// so every member stops for it at once.
 pub const SET_TEST_FAILED: &str = "CI failed: anvil / group";
 
+/// Whether a stop is the set's test failing, in anvil's words or merge-queue's while anvil switches from merge-queue's names (MQ-41; forgejo-api's rollout readers).
+pub(crate) fn set_test_failed(description: &str) -> bool {
+    description
+        .strip_prefix("CI failed: ")
+        .is_some_and(|c| forgejo::is_queue_context(c, "anvil / group"))
+}
+
 /// What anvil says stopped a Forgejo PR (queue_problem's problem and head) and, when
 /// that is its set's test failing, the set (MQ-27): every member, the root first, then by
 /// repository. The same failure stops every member at once, so whoever follows them tells it
@@ -204,7 +211,7 @@ pub fn queue_stop(c: &forgejo::Client, r: &Ref) -> Result<Stop> {
     let Some(stopped) = queue_failure(c, r, &p)? else {
         return Ok(Stop::default());
     };
-    if stopped.description == SET_TEST_FAILED
+    if set_test_failed(&stopped.description)
         && let (Some(set), _) = c.set(&r.repo, &p)?
     {
         return Ok(set_stop(&set, &stopped));

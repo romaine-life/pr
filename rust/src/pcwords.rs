@@ -437,7 +437,7 @@ fn answer_line() -> &'static regex::Regex {
 pub(crate) fn batch_status(statuses: &[forgejo::Status]) -> Option<forgejo::Status> {
     statuses
         .iter()
-        .find(|s| s.context == BATCH_CONTEXT)
+        .find(|s| forgejo::is_queue_context(&s.context, BATCH_CONTEXT))
         .cloned()
 }
 

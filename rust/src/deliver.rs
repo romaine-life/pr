@@ -677,7 +677,8 @@ const HOMESVC_REPOS: [&str; 2] = ["ordos/homesvc", "ix/homesvc"];
 
 /// What anvil says on the PR it landed when the change bumps no Go user of its
 /// library (MQ-14).
-const NO_BUMP_SAID: &str = "anvil writes no dependency bump for this change.";
+/// (after anvil's name, or merge-queue's while anvil switches from merge-queue's names (MQ-41; forgejo-api's rollout readers): forgejo::queue_said).
+const NO_BUMP_SAID: &str = "writes no dependency bump for this change.";
 
 /// How old a take-up PR is before an unmergeable one is a conflict: Forgejo calls a PR
 /// unmergeable while it checks a newly pushed head.
@@ -2004,15 +2005,15 @@ impl Look {
             return Ok(String::new());
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
+        // In anvil's name or merge-queue's while anvil switches from merge-queue's names (MQ-41; forgejo-api's rollout readers).
         let prefix = format!(
-            "{} couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
-            forgejo::QUEUE_USER,
+            "couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
             t.repo
         );
         let mut why: Option<String> = None;
         for c in &comments {
-            if let Some(rest) = c.body.strip_prefix(&prefix)
-                && c.user.login == forgejo::QUEUE_USER
+            if let Some(rest) = forgejo::queue_said(&c.body).and_then(|s| s.strip_prefix(&prefix))
+                && forgejo::is_queue_user(&c.user.login)
             {
                 why = Some(rest.to_string());
             }
@@ -2082,10 +2083,10 @@ impl Look {
             return Ok(false);
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
-        if !comments
-            .iter()
-            .any(|c| c.user.login == forgejo::QUEUE_USER && c.body.starts_with(NO_BUMP_SAID))
-        {
+        if !comments.iter().any(|c| {
+            forgejo::is_queue_user(&c.user.login)
+                && forgejo::queue_said(&c.body).is_some_and(|s| s.starts_with(NO_BUMP_SAID))
+        }) {
             return Ok(false);
         }
         let gomod = match self.forge().file(&own.repo, &own.tag, "go.mod") {

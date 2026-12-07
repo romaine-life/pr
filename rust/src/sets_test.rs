@@ -280,6 +280,31 @@ fn a_members_own_failure_is_its_own_stop() {
     assert!(s.problem.contains("Merge stopped"), "{}", s.problem);
 }
 
+// While anvil switches (MQ-41), merge-queue's statuses and words count as anvil's.
+#[test]
+fn merge_queues_statuses_count_while_anvil_switches() {
+    assert!(crate::land::set_test_failed(SET_TEST_FAILED));
+    assert!(crate::land::set_test_failed(
+        "CI failed: merge-queue / group"
+    ));
+    assert!(!crate::land::set_test_failed(
+        "CI failed: Suite go / check-test-linux"
+    ));
+    let st = |context: &str, created: &str| forgejo::Status {
+        context: context.into(),
+        status: "pending".into(),
+        created: created.into(),
+        ..Default::default()
+    };
+    let (ci, own) = crate::forgejo_read::split_queue(vec![
+        st("merge-queue", "2026-12-06T10:00:00Z"),
+        st("anvil", "2026-12-06T11:00:00Z"),
+        st("Suite go / scope (pull_request)", "2026-12-06T10:00:00Z"),
+    ]);
+    assert_eq!(ci.len(), 1);
+    assert_eq!(own.map(|s| s.context), Some("anvil".to_string()));
+}
+
 // A bare owner/repo is GitHub's, but ordos and ix are Forgejo's alone.
 #[test]
 fn a_bare_forgejo_only_owner_names_forgejo() {

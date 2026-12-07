@@ -137,7 +137,7 @@ pub fn read_queued(
     let p = c
         .pr(repo, number)
         .map_err(|e| (QueuedPR::default(), e.into()))?;
-    let labelled = p.labels.iter().any(|l| l.name == forgejo::QUEUE_LABEL);
+    let labelled = p.labels.iter().any(|l| forgejo::is_queue_label(&l.name));
     if !labelled || p.state != "open" || p.merged || is_draft(&p) {
         return Ok((
             QueuedPR {
