@@ -2550,7 +2550,7 @@ mod list_tests {
     #[test]
     fn reads_at_update_list() {
         let text = r#"[at-claude]
-repo = "ordos/at-claude"
+repo = "ix/at-claude"
 tag = "v0.1.420"
 kind = "program"
 entry = "at-claude.exe"
@@ -2567,7 +2567,7 @@ kind = "sts2-mod"
 "#;
         let got = super::parse_list(text).unwrap();
         assert_eq!(got.len(), 2);
-        let a = &got["ordos/at-claude"];
+        let a = &got["ix/at-claude"];
         assert_eq!((a.tool.as_str(), a.tag.as_str()), ("at-claude", "v0.1.420"));
         assert_eq!(got["romaine-life/spirelens"].tag, "v0.5.16");
         assert!(super::parse_list("").unwrap().is_empty());
