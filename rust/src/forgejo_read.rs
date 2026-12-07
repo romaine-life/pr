@@ -23,7 +23,7 @@ pub(crate) fn is_draft(pr: &forgejo::Pr) -> bool {
     pr.draft
         || WIP_PREFIXES
             .iter()
-            .any(|p| gostrings::strings::to_upper(&pr.title).starts_with(p))
+            .any(|p| pr.title.to_uppercase().starts_with(p))
 }
 
 /// GitHub's word for the PR's state, which the strip and callers use.
@@ -231,7 +231,7 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
     }
 
     let (mut statuses, queue) = head_statuses(&c, &r.repo, &pr.head.sha)?;
-    gostrings::slices::sort_func(&mut statuses, |a, b| a.context.cmp(&b.context));
+    statuses.sort_by(|a, b| a.context.cmp(&b.context));
     let (pending, failing, neutral) = tally(&statuses);
     let (mut scanners, mut scan_bad) = (0, 0);
     say!(
@@ -244,7 +244,7 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
         let verdict = match s.status.as_str() {
             "warning" => "WARNING (non-blocking; read the check)".to_string(),
             ABANDONED => "NEVER RAN".to_string(),
-            other => gostrings::strings::to_upper(other),
+            other => other.to_uppercase(),
         };
         if scanner(&s.context) {
             scanners += 1;
@@ -316,7 +316,7 @@ pub(crate) fn forgejo_read(r: &Ref, local_dir: &str, w: &mut dyn Write) -> Resul
     } else {
         ("awaiting".into(), "no review required".into())
     };
-    if let Ok(n) = gostrings::strconv::atoi(&behind)
+    if let Ok(n) = behind.parse::<i64>()
         && n > 0
         && pr.state == "open"
     {
@@ -564,8 +564,8 @@ pub(crate) fn ready_on(
         }
         let mut title = pr.title.clone();
         for p in WIP_PREFIXES {
-            if gostrings::strings::to_upper(&title).starts_with(p) {
-                title = gostrings::strings::trim_space(&title[p.len()..]).to_string();
+            if title.to_uppercase().starts_with(p) {
+                title = title[p.len()..].trim().to_string();
             }
         }
         act(w, "drop the WIP prefix", &mut || {
@@ -829,9 +829,7 @@ fn write_set(c: &forgejo::Client, repo: &str, pr: &forgejo::Pr, w: &mut dyn Writ
             let test = statuses
                 .iter()
                 .find(|s| forgejo::is_queue_context(&s.context, SET_TEST_CONTEXT))
-                .map_or("not run".to_string(), |s| {
-                    gostrings::strings::to_upper(&s.status)
-                });
+                .map_or("not run".to_string(), |s| s.status.to_uppercase());
             say!(
                 w,
                 "  {} ({on})  {}  head={}  {line}  set's test: {test}  {}\n",

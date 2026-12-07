@@ -259,7 +259,7 @@ impl LinearSession {
         let out: ToolAnswer =
             gojson::from_raw(&res).map_err(|e| Error::new(format!("linear: {e}")))?;
         let mut issues = Vec::new();
-        let lower = gostrings::strings::to_lower(needle);
+        let lower = needle.to_lowercase();
         for c in &out.content {
             if c.r#type != "text" {
                 continue;
@@ -270,7 +270,8 @@ impl LinearSession {
             let page: IssuePage = gojson::unmarshal(c.text.as_bytes())
                 .map_err(|e| Error::new(format!("linear: {e}")))?;
             for is in page.issues {
-                if gostrings::strings::to_lower(&format!("{}\n{}", is.title, is.description))
+                if format!("{}\n{}", is.title, is.description)
+                    .to_lowercase()
                     .contains(&lower)
                 {
                     issues.push(LinearIssue {

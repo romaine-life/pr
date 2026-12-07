@@ -64,10 +64,7 @@ impl<'c> SkipReader<'c> {
     fn read(&mut self, repo: &str, j: &forgejo::Job, all: &[forgejo::Job]) -> Result<String> {
         let c = self.c;
         let Some(m) = submatch(job_url(), &j.html_url) else {
-            return Err(Error::new(format!(
-                "{} names no run",
-                gostrings::strconv::quote(&j.html_url)
-            )));
+            return Err(Error::new(format!("{:?} names no run", j.html_url,)));
         };
         let index = atoi(&m[1]);
         let run = match self.runs.get(&index) {
@@ -102,9 +99,8 @@ impl<'c> SkipReader<'c> {
         }
         let Some((_, def)) = found else {
             return Err(Error::new(format!(
-                "{} has no job named {}",
-                src.path,
-                gostrings::strconv::quote(&j.name)
+                "{} has no job named {:?}",
+                src.path, j.name,
             )));
         };
         let cond = condition(&def.r#if.value);
@@ -326,12 +322,8 @@ fn commit_as_of(
     if full_sha().is_match(r) {
         return Ok(r.to_string());
     }
-    let at = gotime::parse(gotime::RFC3339, created).map_err(|e| {
-        Error::new(format!(
-            "the run's creation time {}: {e}",
-            gostrings::strconv::quote(created)
-        ))
-    })?;
+    let at = gotime::parse(gotime::RFC3339, created)
+        .map_err(|e| Error::new(format!("the run's creation time {created:?}: {e}",)))?;
     // Go's url.Values.Encode: sorted by key.
     let q = [
         ("files", "false"),

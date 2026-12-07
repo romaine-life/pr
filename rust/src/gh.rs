@@ -42,7 +42,7 @@ const ACCOUNTS_ENV: &str = "PR_GH_ACCOUNTS";
 pub(crate) fn account_for(owner: &str) -> String {
     let env = std::env::var(ACCOUNTS_ENV).unwrap_or_default();
     for pair in env.split(',') {
-        let (o, account, _) = cut(gostrings::strings::trim_space(pair), "=");
+        let (o, account, _) = cut(pair.trim(), "=");
         if !owner.is_empty() && o == owner && (valid_name(account) || gopath::is_abs(account)) {
             return account.to_string();
         }
@@ -73,18 +73,14 @@ pub(crate) fn gh_as(user: &str, args: &[String]) -> Result<Vec<u8>> {
                     )))
                 }
             })?;
-        cmd.env(
-            "GH_TOKEN",
-            gostrings::strings::trim_space(&String::from_utf8_lossy(&token)),
-        );
+        cmd.env("GH_TOKEN", String::from_utf8_lossy(&token).trim());
     }
     let out = cmd.output();
     let fail = |msg: String| Error::new(format!("gh {}: {msg}", args.join(" ")));
     match out {
         Err(e) => Err(fail(exec_error(&e))),
         Ok(o) if !o.status.success() => {
-            let msg =
-                gostrings::strings::trim_space(&String::from_utf8_lossy(&o.stderr)).to_string();
+            let msg = String::from_utf8_lossy(&o.stderr).trim().to_string();
             Err(fail(if msg.is_empty() {
                 exit_text(&o.status)
             } else {

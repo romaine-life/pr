@@ -132,20 +132,18 @@ fn resolve(tag: &str, value: &str) -> (String, Resolved) {
         }
         match hint {
             b'.' => {
-                if gostrings::strconv::parse_float(value).is_ok() {
+                if value.parse::<f64>().is_ok() {
                     return (FLOAT_TAG.into(), Resolved::Other);
                 }
             }
             b'D' | b'S' => {
                 let plain = value.replace('_', "");
-                if gostrings::strconv::parse_int(&plain, 0, 64).is_ok()
-                    || gostrings::strconv::parse_uint(&plain, 0, 64).is_ok()
-                {
+                if is_int(&plain) {
                     return (INT_TAG.into(), Resolved::Other);
                 }
                 let float =
                     crate::gore::re!(r"^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$");
-                if float.is_match(&plain) && gostrings::strconv::parse_float(&plain).is_ok() {
+                if float.is_match(&plain) && plain.parse::<f64>().is_ok() {
                     return (FLOAT_TAG.into(), Resolved::Other);
                 }
                 for (prefix, base) in [("0b", 2), ("-0b", 2), ("0o", 8), ("-0o", 8)] {
@@ -155,7 +153,7 @@ fn resolve(tag: &str, value: &str) -> (String, Resolved) {
                         } else {
                             rest.to_string()
                         };
-                        if gostrings::strconv::parse_int(&n, base, 64).is_ok() {
+                        if i64::from_str_radix(&n, base).is_ok() {
                             return (INT_TAG.into(), Resolved::Other);
                         }
                         break;
@@ -166,6 +164,35 @@ fn resolve(tag: &str, value: &str) -> (String, Resolved) {
         }
     }
     (STR_TAG.into(), Resolved::Text(value.to_string()))
+}
+
+/// Whether a plain scalar (its underscores already dropped) is an integer as go-yaml reads
+/// one with Go's `strconv.ParseInt` or `ParseUint` in base 0: an optional sign, then decimal
+/// digits, or `0x`, `0o` (or a lone leading `0`) or `0b` and digits in that base, within 64
+/// bits signed or, with no sign, unsigned.
+fn is_int(s: &str) -> bool {
+    let (sign, rest) = match s.as_bytes().first() {
+        Some(b'-') => (Some('-'), &s[1..]),
+        Some(b'+') => (Some('+'), &s[1..]),
+        _ => (None, s),
+    };
+    let prefix = rest.get(..2).map(str::to_ascii_lowercase);
+    let (radix, digits) = match prefix.as_deref() {
+        Some("0x") => (16, &rest[2..]),
+        Some("0o") => (8, &rest[2..]),
+        Some("0b") => (2, &rest[2..]),
+        _ if rest.len() > 1 && rest.starts_with('0') => (8, &rest[1..]),
+        _ => (10, rest),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return false;
+    }
+    match (sign, u64::from_str_radix(digits, radix)) {
+        (_, Err(_)) => false,
+        (None, Ok(_)) => true,
+        (Some('-'), Ok(n)) => n <= 1 << 63,
+        (Some(_), Ok(n)) => n <= i64::MAX as u64,
+    }
 }
 
 /// A libyaml parse, read event by event as go-yaml's parser reads it.
@@ -629,10 +656,8 @@ impl Decoder<'_> {
                 let nj = &n.content[j];
                 if ni.kind == nj.kind && ni.value == nj.value {
                     self.terrors.push(format!(
-                        "line {}: mapping key {} already defined at line {}",
-                        nj.line,
-                        gostrings::strconv::quote(&nj.value),
-                        ni.line
+                        "line {}: mapping key {:?} already defined at line {}",
+                        nj.line, nj.value, ni.line,
                     ));
                 }
                 j += 2;

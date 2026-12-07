@@ -252,7 +252,8 @@ fn failure_lines(c: &forgejo::Client, repo: &str, s: &forgejo::Status) -> Result
     let Some(m) = submatch(job_url(), &s.target_url) else {
         // Not an Actions job: all there is to read is what it reported.
         return Ok(vec![
-            gostrings::strings::trim_space(&format!("{} {}", s.description, s.target_url))
+            format!("{} {}", s.description, s.target_url)
+                .trim()
                 .as_bytes()
                 .to_vec(),
         ]);
@@ -377,7 +378,7 @@ pub(crate) fn target_runs(c: &forgejo::Client, t: &LogTarget) -> Result<Vec<i64>
             t.pr
         )));
     }
-    gostrings::slices::sort(&mut runs);
+    runs.sort();
     Ok(runs)
 }
 
@@ -424,9 +425,9 @@ pub(crate) fn named(
         let out: Vec<forgejo::Job> = jobs.iter().filter(|j| j.name == opt.job).cloned().collect();
         if out.is_empty() {
             return Err(Error::new(format!(
-                "no job named {}; there are: {}",
-                gostrings::strconv::quote(&opt.job),
-                names.join(", ")
+                "no job named {:?}; there are: {}",
+                opt.job,
+                names.join(", "),
             )));
         }
         return Ok(out);

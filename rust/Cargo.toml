@@ -17,7 +17,6 @@ goflag = { git = "https://forgejo.romaine.life/ix/goflag" }
 gojson = { git = "https://forgejo.romaine.life/ix/gojson" }
 goos = { git = "https://forgejo.romaine.life/ix/goos" }
 gopath = { git = "https://forgejo.romaine.life/ix/gopath" }
-gostrings = { git = "https://forgejo.romaine.life/ix/gostrings" }
 gotime = { git = "https://forgejo.romaine.life/ix/gotime" }
 logline = { git = "https://forgejo.romaine.life/ix/logline" }
 netclient = { git = "https://forgejo.romaine.life/ix/netclient" }
@@ -29,6 +28,8 @@ regex = "1.12"
 # go-yaml (skipped.go reads workflow files with yaml.v3) is a port of libyaml; this is libyaml.
 libyaml-rs = "0.3"
 base64 = "0.22"
+# Go's html.UnescapeString, for the entities in a Wiz finding's comment.
+html-escape = "0.2.15"
 # logline stamps a line with chrono's clock.
 chrono = "0.4"
 sha2 = "0.10"

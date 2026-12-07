@@ -502,14 +502,12 @@ pub fn apply_manual(
 ) -> Result<()> {
     if mode != "plan" && mode != "apply" {
         return Err(Error::new(format!(
-            "--mode must be plan or apply, not {}",
-            gostrings::strconv::quote(mode)
+            "--mode must be plan or apply, not {mode:?}",
         )));
     }
     if !run_id.is_empty() && !digits(run_id) {
         return Err(Error::new(format!(
-            "--run must be a run id, not {}",
-            gostrings::strconv::quote(run_id)
+            "--run must be a run id, not {run_id:?}",
         )));
     }
     let deadline = Instant::now() + timeout;
@@ -598,7 +596,7 @@ pub fn apply_manual(
     say!(
         w,
         "MANUAL {} {} {}\n",
-        gostrings::strings::to_upper(mode),
+        mode.to_uppercase(),
         wr.conclusion,
         wr.html_url
     );

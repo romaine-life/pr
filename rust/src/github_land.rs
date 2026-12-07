@@ -174,7 +174,7 @@ pub fn github_land(r: &Ref, front: bool) -> Result<(String, String)> {
             .map(|(login, _)| *login)
             .collect();
         // Sorted, as a notice that changes is told again.
-        gostrings::slices::sort(&mut who);
+        who.sort();
         let n = notice("Changes requested")
             .text("by", &or_else(&who.join(", "), "a reviewer"))
             .row("waiting for", "a newer push the reviewers approve");

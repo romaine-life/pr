@@ -131,11 +131,7 @@ pub(crate) fn on_events(text: &str) -> Option<Events> {
         if let Some(i) = l.find(" #") {
             l = &l[..i];
         }
-        let l = if gostrings::strings::trim_space(l).starts_with('#') {
-            ""
-        } else {
-            l
-        };
+        let l = if l.trim().starts_with('#') { "" } else { l };
         lines.push(l.trim_end_matches([' ', '\t', '\r']).to_string());
     }
     let mut events = Events::new();
@@ -144,7 +140,7 @@ pub(crate) fn on_events(text: &str) -> Option<Events> {
         if !is_key || indent(l) != 0 || unquote(key) != "on" {
             continue;
         }
-        let rest = gostrings::strings::trim_space(rest);
+        let rest = rest.trim();
         if !rest.is_empty() {
             let (names, ok) = flow_list(rest);
             for n in names {
@@ -160,7 +156,7 @@ pub(crate) fn on_events(text: &str) -> Option<Events> {
             if l.is_empty() {
                 continue;
             }
-            let (inn, t) = (indent(l) as isize, gostrings::strings::trim_space(l));
+            let (inn, t) = (indent(l) as isize, l.trim());
             if inn == 0 {
                 break;
             }
@@ -179,7 +175,7 @@ pub(crate) fn on_events(text: &str) -> Option<Events> {
                 let (k, v, _) = cut(t, ":");
                 event = unquote(k);
                 events.insert(event.clone(), Filters::new());
-                let v = gostrings::strings::trim_space(v);
+                let v = v.trim();
                 if !v.is_empty() && v != "{}" && v != "null" {
                     events
                         .get_mut(&event)
@@ -208,7 +204,7 @@ pub(crate) fn on_events(text: &str) -> Option<Events> {
                 }
                 filter = unquote(k);
                 filters.insert(filter.clone(), Vec::new());
-                let v = gostrings::strings::trim_space(v);
+                let v = v.trim();
                 if !v.is_empty() {
                     let (values, ok) = flow_list(v);
                     if !ok {
@@ -246,9 +242,7 @@ pub(crate) fn flow_list(s: &str) -> (Vec<String>, bool) {
 }
 
 pub(crate) fn unquote(s: &str) -> String {
-    gostrings::strings::trim_space(s)
-        .trim_matches(['"', '\''])
-        .to_string()
+    s.trim().trim_matches(['"', '\'']).to_string()
 }
 
 pub(crate) fn indent(l: &str) -> usize {

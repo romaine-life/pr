@@ -13,7 +13,8 @@ use gotime::{Time, Zone};
 use crate::gore::{atoi, say, submatch};
 use crate::logs::{plain_needs, run_url};
 use crate::times::{
-    TimedJob, forgejo_time, job_span, needed_by, ready_at, shown_name, took, unfinished, wall_clock,
+    TimedJob, columns, forgejo_time, job_span, needed_by, ready_at, shown_name, took, unfinished,
+    wall_clock,
 };
 use crate::{Error, Result};
 
@@ -58,9 +59,8 @@ pub(crate) fn ci_queue_on(
             }
             let Some(m) = submatch(run_url(), &j.html_url) else {
                 return Err(Error::new(format!(
-                    "job {}'s page {} names no run",
-                    j.id,
-                    gostrings::strconv::quote(&j.html_url)
+                    "job {}'s page {:?} names no run",
+                    j.id, j.html_url,
                 )));
             };
             let n = atoi(&m[2]);
@@ -225,7 +225,7 @@ fn write_queue(runs: &mut [QueuedRun], running: i64, zone: &Zone, now: &Time, w:
         for &k in &p.runs {
             let r = &runs[k];
             say!(w, "  {}\n", run_heading(r, zone));
-            let mut tw = gostrings::tabwriter::Writer::new(&mut *w, 0, 0, 2, b' ', 0);
+            let mut rows = Vec::new();
             for j in &r.waiting {
                 let mut waited = "-".to_string();
                 if let Some(at) = r.ready.get(&j.id)
@@ -233,14 +233,13 @@ fn write_queue(runs: &mut [QueuedRun], running: i64, zone: &Zone, now: &Time, w:
                 {
                     waited = format!("waited {}", took(now.sub(at)));
                 }
-                say!(
-                    &mut tw,
-                    "    {}\t{waited}\tneeds {}\t\n",
-                    shown_name(&j.name),
-                    runs_on_text(&j.runs_on)
-                );
+                rows.push(vec![
+                    format!("    {}", shown_name(&j.name)),
+                    waited,
+                    format!("needs {}", runs_on_text(&j.runs_on)),
+                ]);
             }
-            let _ = tw.flush();
+            say!(w, "{}", columns(&rows));
         }
     }
 }
@@ -263,7 +262,7 @@ fn run_heading(r: &QueuedRun, zone: &Zone) -> String {
         s += &format!(" ({})", by.join(" "));
     }
     if !r.run.title.is_empty() {
-        s += &format!(": {}", gostrings::strconv::quote(&r.run.title));
+        s += &format!(": {:?}", r.run.title);
     }
     let (created, ok) = forgejo_time(&r.run.created);
     if ok {

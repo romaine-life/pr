@@ -42,7 +42,7 @@ pub(crate) fn times_runs(c: &forgejo::Client, t: &LogTarget) -> Result<Vec<Timed
                 numbers.push(n);
             }
         }
-        gostrings::slices::sort(&mut numbers);
+        numbers.sort();
         for n in numbers {
             out.push(TimedRun {
                 number: n,
@@ -168,6 +168,35 @@ pub(crate) fn ready_at(jobs: &[TimedJob], i: usize, created: &Time, depth: usize
 }
 
 /// A job's name cut to fit the table: a matrix job's lists its every value.
+/// Rows of cells as lines of aligned columns: each column as wide as its widest cell and two
+/// spaces more, a row's last cell unpadded.
+pub(crate) fn columns(rows: &[Vec<String>]) -> String {
+    let mut widths: Vec<usize> = Vec::new();
+    for row in rows {
+        for (i, cell) in row.iter().enumerate() {
+            let n = cell.chars().count();
+            match widths.get_mut(i) {
+                Some(w) => *w = (*w).max(n),
+                None => widths.push(n),
+            }
+        }
+    }
+    let mut out = String::new();
+    for row in rows {
+        let mut line = String::new();
+        for (i, cell) in row.iter().enumerate() {
+            if i + 1 < row.len() {
+                line.push_str(&format!("{cell:<width$}", width = widths[i] + 2));
+            } else {
+                line.push_str(cell);
+            }
+        }
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
 pub(crate) fn shown_name(name: &str) -> String {
     const MOST: usize = 48;
     let r: Vec<char> = name.chars().collect();
@@ -248,8 +277,11 @@ fn time_run(
         r.number
     );
 
-    let mut tw = gostrings::tabwriter::Writer::new(&mut *w, 0, 0, 2, b' ', 0);
-    say!(&mut tw, "  job\tstatus\twaited\tran\tfrom\tto\t\n");
+    let mut rows = vec![
+        ["  job", "status", "waited", "ran", "from", "to"]
+            .map(String::from)
+            .to_vec(),
+    ];
     let (mut skipped, mut outputs) = (Vec::new(), Vec::new());
     for j in &jobs {
         if index >= 0 {
@@ -290,12 +322,14 @@ fn time_run(
                 waited = so_far(now.sub(&j.ready));
             }
         }
-        say!(
-            &mut tw,
-            "  {}\t{}\t{waited}\t{ran}\t{from}\t{to}\t\n",
-            shown_name(&j.job.name),
-            j.job.status
-        );
+        rows.push(vec![
+            format!("  {}", shown_name(&j.job.name)),
+            j.job.status.clone(),
+            waited,
+            ran,
+            from,
+            to,
+        ]);
         outputs.extend(job_outputs(&j.job.name, j.job.outputs.as_ref()));
         for s in &j.job.steps {
             if s.status == "skipped" {
@@ -309,16 +343,15 @@ fn time_run(
             } else if ok1 && unfinished(&s.status) {
                 spent = so_far(now.sub(&start));
             }
-            say!(
-                &mut tw,
-                "    {}\t{}\t\t{spent}\t\t\t\n",
-                shown_name(&format!("{} {}", s.number, s.name)),
-                s.status
-            );
+            rows.push(vec![
+                format!("    {}", shown_name(&format!("{} {}", s.number, s.name))),
+                s.status.clone(),
+                String::new(),
+                spent,
+            ]);
         }
     }
-    tw.flush()?;
-    drop(tw);
+    say!(w, "{}", columns(&rows));
     for o in &outputs {
         say!(w, "{o}\n");
     }

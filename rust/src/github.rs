@@ -302,7 +302,7 @@ pub(crate) fn github_read(
         )],
     )?;
     let mut runs = newest_runs(&all);
-    gostrings::slices::sort_func(&mut runs, |a, b| a.name.cmp(&b.name));
+    runs.sort_by(|a, b| a.name.cmp(&b.name));
     let combined: Combined = gh_json(&["api", &format!("repos/{}/commits/{sha}/status", r.repo)])?;
     let (mut pending, mut failing, mut neutral, mut scanners, mut scan_bad) =
         (0i64, 0i64, 0i64, 0i64, 0i64);
@@ -314,10 +314,10 @@ pub(crate) fn github_read(
         let mut bad = 0;
         let verdict;
         if run.status != "completed" {
-            (verdict, bad) = (gostrings::strings::to_upper(&run.status), 1);
+            (verdict, bad) = (run.status.to_uppercase(), 1);
             pending += 1;
         } else {
-            let upper = gostrings::strings::to_upper(&run.conclusion);
+            let upper = run.conclusion.to_uppercase();
             verdict = match upper.as_str() {
                 "SUCCESS" | "SKIPPED" => upper,
                 "NEUTRAL" => {
@@ -348,7 +348,7 @@ pub(crate) fn github_read(
         say!(
             w,
             "  {:<12} {} (commit status)\n",
-            gostrings::strings::to_upper(&s.state),
+            s.state.to_uppercase(),
             s.context
         );
         match s.state.as_str() {
@@ -481,7 +481,7 @@ pub(crate) fn github_read(
         checks,
         &owed,
     );
-    if let Ok(n) = gostrings::strconv::atoi(&behind)
+    if let Ok(n) = behind.parse::<i64>()
         && n > 0
         && pr.state == "OPEN"
     {
@@ -666,18 +666,18 @@ fn wiz_findings(comments: &[ReviewComment]) -> (Vec<WizFinding>, Replies, HashMa
             }
             continue;
         }
-        if gostrings::strings::to_lower(&c.user.login).contains("wiz") {
+        if c.user.login.to_lowercase().contains("wiz") {
             findings.push(parse_wiz(c));
         }
     }
-    gostrings::slices::sort_func(&mut findings, |a: &WizFinding, b: &WizFinding| {
+    findings.sort_by(|a: &WizFinding, b: &WizFinding| {
         if a.severity != b.severity {
             return a.severity.as_bytes().cmp(b.severity.as_bytes());
         }
         if a.path != b.path {
             return a.path.as_bytes().cmp(b.path.as_bytes());
         }
-        a.line.wrapping_sub(b.line).cmp(&0)
+        a.line.cmp(&b.line)
     });
     (findings, replies, ignores)
 }
@@ -712,7 +712,7 @@ fn print_wiz(
         let rs = replies.get(&f.id).unwrap_or(&none);
         let mut code_change = String::new();
         for r in rs {
-            if gostrings::strings::to_lower(&trim(r)).starts_with("code change:") {
+            if trim(r).to_lowercase().starts_with("code change:") {
                 if t.resolved && wiz_bot_re().is_match(&t.resolved_by) && scanned_head {
                     let trimmed = trim(r);
                     let (first, _, _) = cut(&trimmed, "\n");
@@ -850,7 +850,7 @@ pub(crate) fn print_plans(
                 .map(|d| trim(d.as_str().trim_matches(['@', ' '])))
                 .collect();
             let mut line = format!("  [{}] {name}: {}", m[1], diff.join("; "));
-            if gostrings::strings::to_lower(body).contains("no changes") {
+            if body.to_lowercase().contains("no changes") {
                 line.push_str(" — no changes");
             }
             lines.push(line);
@@ -892,7 +892,7 @@ fn parse_wiz(c: &ReviewComment) -> WizFinding {
         ..Default::default()
     };
     if let Some(m) = submatch(wiz_severity_re(), &c.body) {
-        f.severity = gostrings::strings::to_upper(&m[1]);
+        f.severity = m[1].to_uppercase();
     }
     if let Some(m) = submatch(wiz_resource_re(), &c.body) {
         f.resource = m[1].clone();
@@ -903,15 +903,16 @@ fn parse_wiz(c: &ReviewComment) -> WizFinding {
         f.rule_id = m[1].clone();
     }
     if let Some(m) = submatch(wiz_rule_re(), &c.body) {
-        f.rule = gostrings::html::unescape_string(&m[1]);
+        f.rule = html_escape::decode_html_entities(&m[1]).into_owned();
         return f;
     }
     let (mut kind, mut title) = (String::new(), String::new());
     if let Some(m) = submatch(wiz_kind_re(), &c.body) {
-        kind = gostrings::strings::trim_suffix(&trim(&m[1]), " Finding").to_string();
+        let k = trim(&m[1]);
+        kind = k.strip_suffix(" Finding").unwrap_or(&k).to_string();
     }
     if let Some(m) = submatch(wiz_title_re(), &c.body) {
-        title = trim(&gostrings::html::unescape_string(&m[1]));
+        title = trim(&html_escape::decode_html_entities(&m[1]));
         if f.rule_id == "?" && !m[2].is_empty() {
             f.rule_id = m[2].clone();
         }
@@ -1042,8 +1043,8 @@ fn review_threads(owner: &str, repo: &str, n: i64) -> Result<HashMap<i64, Thread
         }
         if !cursor_re().is_match(&threads.page_info.end_cursor) {
             return Err(Error::new(format!(
-                "not a page cursor: {}",
-                gostrings::strconv::quote(&threads.page_info.end_cursor)
+                "not a page cursor: {:?}",
+                threads.page_info.end_cursor,
             )));
         }
         after = threads.page_info.end_cursor;
@@ -1166,10 +1167,7 @@ fn required_reviews(
             );
             let mut status = "approval unknown (members unreadable)".to_string();
             if !slug_re().is_match(&slug) {
-                status = format!(
-                    "approval unknown (not a team slug: {})",
-                    gostrings::strconv::quote(&slug)
-                );
+                status = format!("approval unknown (not a team slug: {slug:?})",);
             } else if let Some(members) = team_members(owner, &slug) {
                 status = "owes approval".to_string();
                 if members.iter().any(|m| approved(m)) {
@@ -1258,7 +1256,7 @@ fn code_owner_rows(
     let mut entries: Vec<(String, Vec<String>)> = Vec::new();
     for line in body.split('\n') {
         let (line, _, _) = cut(line, "#");
-        let fields = gostrings::strings::fields(line);
+        let fields = line.split_whitespace().collect::<Vec<_>>();
         if let Some((first, rest)) = fields.split_first() {
             entries.push((
                 first.to_string(),
@@ -1271,11 +1269,10 @@ fn code_owner_rows(
     for f in files {
         let mut found: Option<&Vec<String>> = None;
         for (pat, who) in &entries {
-            let p = gostrings::strings::trim_prefix(pat, "/");
+            let p = pat.strip_prefix('/').unwrap_or(pat);
             let m1 = gopath::unix::match_(p, f).unwrap_or(false);
-            let m2 =
-                gopath::unix::match_(&format!("{}/*", gostrings::strings::trim_suffix(p, "/")), f)
-                    .unwrap_or(false);
+            let m2 = gopath::unix::match_(&format!("{}/*", p.strip_suffix('/').unwrap_or(p)), f)
+                .unwrap_or(false);
             if pat == "*" || m1 || m2 || (p.ends_with('/') && f.starts_with(p)) {
                 found = Some(who);
             }
@@ -1293,7 +1290,7 @@ fn code_owner_rows(
     }
     let mut rows = Vec::new();
     for key in &order {
-        let owners = gostrings::strings::fields(key);
+        let owners = key.split_whitespace().collect::<Vec<_>>();
         let names: Vec<String> = owners.iter().map(|who| persona(who)).collect();
         let owners: Vec<String> = owners.iter().map(|s| s.to_string()).collect();
         rows.push(format!(
@@ -1319,7 +1316,7 @@ fn code_owner_status(
     let approved = |m: &str| approved_by.get(m).copied().unwrap_or(false);
     let mut by: Vec<String> = Vec::new();
     for who in owners {
-        let who = gostrings::strings::trim_prefix(who, "@");
+        let who = who.strip_prefix('@').unwrap_or(who);
         if let Some(team) = who.strip_prefix(&format!("{org}/")) {
             if !slug_re().is_match(team) {
                 continue;
@@ -1371,10 +1368,7 @@ fn ref_bad_re() -> &'static regex::Regex {
 
 pub(crate) fn check_sha(s: &str) -> Result<String> {
     if !sha_re().is_match(s) {
-        return Err(Error::new(format!(
-            "not a commit sha: {}",
-            gostrings::strconv::quote(s)
-        )));
+        return Err(Error::new(format!("not a commit sha: {s:?}",)));
     }
     Ok(s.to_string())
 }
@@ -1393,10 +1387,7 @@ pub(crate) fn check_branch(s: &str) -> Result<()> {
         || ref_bad_re().is_match(s)
         || s.len() > 255
     {
-        return Err(Error::new(format!(
-            "not a branch name: {}",
-            gostrings::strconv::quote(s)
-        )));
+        return Err(Error::new(format!("not a branch name: {s:?}",)));
     }
     Ok(())
 }
@@ -1406,7 +1397,7 @@ fn unique_sorted(re: &regex::Regex, bodies: &[String]) -> Vec<String> {
     for b in bodies {
         out.extend(re.find_iter(b).map(|m| m.as_str().to_string()));
     }
-    gostrings::slices::sort(&mut out);
+    out.sort();
     out.dedup();
     out
 }

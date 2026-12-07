@@ -28,7 +28,7 @@ pub(crate) fn submatch(re: &regex::Regex, s: &str) -> Option<Vec<String>> {
 /// Go's `strings.Fields` joined with nothing, as base64 text is read from gh: every space
 /// Go's `unicode.IsSpace` knows taken out.
 pub(crate) fn no_space(s: &str) -> String {
-    gostrings::strings::fields(s).concat()
+    s.split_whitespace().collect::<String>()
 }
 
 /// Go's `base64.StdEncoding.DecodeString`, which takes padding as required.
@@ -43,31 +43,22 @@ pub(crate) fn base64_raw_url(b: &[u8]) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 
-/// Go's `strconv.Atoi` where the Go ignores its error: 0 for what isn't a number, and Go's
-/// clamped value for one out of range.
+/// A decimal number where the Go ignored its error: 0 for what isn't a number, and the
+/// limit for one out of range.
 pub(crate) fn atoi(s: &str) -> i64 {
-    clamped(s, gostrings::strconv::atoi(s))
+    match s.parse::<i64>() {
+        Ok(n) => n,
+        Err(e) => match e.kind() {
+            std::num::IntErrorKind::PosOverflow => i64::MAX,
+            std::num::IntErrorKind::NegOverflow => i64::MIN,
+            _ => 0,
+        },
+    }
 }
 
 /// Go's `strconv.ParseInt(s, 10, 64)` where the Go ignores its error, as [`atoi`].
 pub(crate) fn parse_int(s: &str) -> i64 {
-    clamped(s, gostrings::strconv::parse_int(s, 10, 64))
-}
-
-/// The value Go's ParseInt returns beside its error: the limit for a number out of range,
-/// 0 for anything else.
-fn clamped(s: &str, r: std::result::Result<i64, gostrings::strconv::NumError>) -> i64 {
-    match r {
-        Ok(n) => n,
-        Err(e) if e.err == gostrings::strconv::NumErr::Range => {
-            if s.starts_with('-') {
-                i64::MIN
-            } else {
-                i64::MAX
-            }
-        }
-        Err(_) => 0,
-    }
+    atoi(s)
 }
 
 /// Go's `strings.Cut`.
@@ -118,7 +109,7 @@ pub(crate) use say;
 
 /// Go's `strings.TrimSpace` to an owned string.
 pub(crate) fn trim(s: &str) -> String {
-    gostrings::strings::trim_space(s).to_string()
+    s.trim().to_string()
 }
 
 /// Go's `string(b)` of a program's output.

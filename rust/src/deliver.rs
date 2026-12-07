@@ -426,7 +426,7 @@ pub(crate) fn failed_runs(repo: &str, statuses: &[forgejo::Status]) -> Vec<Faile
         };
         runs[i].dead = runs[i].dead || s.status == ABANDONED;
     }
-    gostrings::slices::sort_func(&mut runs, |a, b| a.number.wrapping_sub(b.number).cmp(&0));
+    runs.sort_by_key(|r| r.number);
     runs
 }
 
@@ -1120,7 +1120,7 @@ impl Look {
         if failed.is_empty() {
             return Ok(self.batch_unpublished(n, t, r, &statuses));
         }
-        gostrings::slices::sort_func(&mut failed, |a, b| a.number.wrapping_sub(b.number).cmp(&0));
+        failed.sort_by_key(|r| r.number);
         let mut x = new_notice("Release unpublished", &n.title, &n.url)
             .row(
                 "release",
@@ -1267,10 +1267,8 @@ impl Look {
                 read = true;
             }
             let shown = workflow_title(&body, name);
-            let bare = gostrings::strings::trim_suffix(
-                gostrings::strings::trim_suffix(name, ".yml"),
-                ".yaml",
-            );
+            let bare = name.strip_suffix(".yml").unwrap_or(name);
+            let bare = bare.strip_suffix(".yaml").unwrap_or(bare);
             if !statuses.iter().any(|s| {
                 let w = workflow_of(s);
                 w == shown || w == *name || w == bare
@@ -1734,11 +1732,7 @@ impl Look {
                 .claude("fix", "a new PR, for a fault in the change")
                 .to_string());
         } else {
-            t.applying = format!(
-                "{source} said {} of {name} at {}",
-                gostrings::strconv::quote(&r.action),
-                short(&r.to)
-            );
+            t.applying = format!("{source} said {:?} of {name} at {}", r.action, short(&r.to),);
         }
         Ok(String::new())
     }
@@ -1758,10 +1752,7 @@ impl Look {
             let failed = holds(&a.operation_revision);
             if failed.as_ref().is_err() || *failed.as_ref().unwrap_or(&false) {
                 let notice = new_notice(
-                    &format!(
-                        "Cluster sync {}",
-                        gostrings::strings::to_lower(&a.operation)
-                    ),
+                    &format!("Cluster sync {}", a.operation.to_lowercase()),
                     &n.title,
                     &n.url,
                 )

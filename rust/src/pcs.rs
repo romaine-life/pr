@@ -112,12 +112,12 @@ impl Look {
             }
             if targets
                 .iter()
-                .any(|want| want == "*" || gostrings::strings::equal_fold(want, name))
+                .any(|want| want == "*" || want.to_lowercase() == name.to_lowercase())
             {
                 pcs.push(name.clone());
             }
         }
-        gostrings::slices::sort(&mut pcs);
+        pcs.sort();
         let data = match self.forge().file(SUITES_REPO, "main", CHECKED_OUT) {
             Err(e) if e.is_forgejo(forgejo::Kind::NotFound) => return Ok((pcs, Vec::new())),
             r => r?,

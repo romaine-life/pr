@@ -51,7 +51,7 @@ The crate `pr` in `rust/`, ported from the Go package one function at a time and
 it ([ATT-134](https://openproject.home.romaine.life/wp/ATT-134), part of the world's move to
 Rust, [ATT-52](https://openproject.home.romaine.life/wp/ATT-52)). One module per Go file, each
 keeping the Go's answers, writes and error wording; Go's standard library comes from the shared
-crates (gostrings, gopath, goos, gotime, goflag, gojson). The Go package went with
+crates (gopath, goos, gotime, goflag, gojson). The Go package went with
 [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
 v0.1.54 is the last tag with it.
 

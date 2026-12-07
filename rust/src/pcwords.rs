@@ -544,7 +544,7 @@ pub(crate) fn delivery_words(
                 errs.insert(pc.clone(), e.to_string());
             }
             if let Some(m) = submatch(answer_line(), &t)
-                && gostrings::strings::equal_fold(&m[1], repo)
+                && m[1].to_lowercase() == repo.to_lowercase()
             {
                 (w.answered, w.answer_tag, w.refused) = (true, m[2].clone(), String::new());
                 if m[3] != "ok" {
