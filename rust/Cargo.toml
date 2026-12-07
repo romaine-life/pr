@@ -1,6 +1,6 @@
 [package]
 name = "pr"
-version = "0.1.68"
+version = "0.1.69"
 edition = "2024"
 description = "The PR engine the house's pull-request tools and strip-owner run on, as the Go package forgejo.romaine.life/ix/pr is"
 license = "MIT"
