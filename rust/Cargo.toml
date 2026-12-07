@@ -2,26 +2,26 @@
 name = "pr"
 version = "0.1.60"
 edition = "2024"
-description = "The PR engine the house's pull-request tools and strip-owner run on, as the Go package forgejo.romaine.life/ordos/pr is"
+description = "The PR engine the house's pull-request tools and strip-owner run on, as the Go package forgejo.romaine.life/ix/pr is"
 license = "MIT"
-repository = "https://forgejo.romaine.life/ordos/pr"
+repository = "https://forgejo.romaine.life/ix/pr"
 publish = false
 
 [dependencies]
 # The world's language: the caller's pane, the hold option, a link handed to the PC.
-at-language = { git = "https://forgejo.romaine.life/ordos/language" }
-auth-client = { git = "https://forgejo.romaine.life/ordos/auth-client" }
-cluster = { git = "https://forgejo.romaine.life/ordos/cluster" }
-forgejo-api = { git = "https://forgejo.romaine.life/ordos/forgejo-api" }
-goflag = { git = "https://forgejo.romaine.life/ordos/goflag" }
-gojson = { git = "https://forgejo.romaine.life/ordos/gojson" }
-goos = { git = "https://forgejo.romaine.life/ordos/goos" }
-gopath = { git = "https://forgejo.romaine.life/ordos/gopath" }
-gostrings = { git = "https://forgejo.romaine.life/ordos/gostrings" }
-gotime = { git = "https://forgejo.romaine.life/ordos/gotime" }
-logline = { git = "https://forgejo.romaine.life/ordos/logline" }
-netclient = { git = "https://forgejo.romaine.life/ordos/netclient" }
-strip-protocol = { git = "https://forgejo.romaine.life/ordos/strip-protocol" }
+at-language = { git = "https://forgejo.romaine.life/ix/language" }
+auth-client = { git = "https://forgejo.romaine.life/ix/auth-client" }
+cluster = { git = "https://forgejo.romaine.life/ix/cluster" }
+forgejo-api = { git = "https://forgejo.romaine.life/ix/forgejo-api" }
+goflag = { git = "https://forgejo.romaine.life/ix/goflag" }
+gojson = { git = "https://forgejo.romaine.life/ix/gojson" }
+goos = { git = "https://forgejo.romaine.life/ix/goos" }
+gopath = { git = "https://forgejo.romaine.life/ix/gopath" }
+gostrings = { git = "https://forgejo.romaine.life/ix/gostrings" }
+gotime = { git = "https://forgejo.romaine.life/ix/gotime" }
+logline = { git = "https://forgejo.romaine.life/ix/logline" }
+netclient = { git = "https://forgejo.romaine.life/ix/netclient" }
+strip-protocol = { git = "https://forgejo.romaine.life/ix/strip-protocol" }
 # at-update list's answer (AU-11).
 toml = "0.9.12"
 # Go's regexp: RE2 syntax and semantics; every class is written as Go's ASCII one.

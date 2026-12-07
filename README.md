@@ -36,11 +36,11 @@ repository without `anvil-sets` gets its links listed instead. `land::queue_stop
 notice, the same from each member, found on the root's head, naming the set, and strip-owner
 tells it once.
 
-It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/ordos/forgejo-api),
-the cluster through [cluster](https://forgejo.romaine.life/ordos/cluster), and writes the
-strip's state through [strip-protocol](https://forgejo.romaine.life/ordos/strip-protocol);
+It reads Forgejo through [forgejo-api](https://forgejo.romaine.life/ix/forgejo-api),
+the cluster through [cluster](https://forgejo.romaine.life/ix/cluster), and writes the
+strip's state through [strip-protocol](https://forgejo.romaine.life/ix/strip-protocol);
 its tests run a strip-owner server in process from
-[strip-store](https://forgejo.romaine.life/ordos/strip-store). It was agent-tools' `pr`
+[strip-store](https://forgejo.romaine.life/ix/strip-store). It was agent-tools' `pr`
 package until shared packages got repositories of their own
 ([AGT-85](https://openproject.home.romaine.life/wp/AGT-85),
 [AHT-258](https://openproject.home.romaine.life/wp/AHT-258)).
@@ -60,7 +60,7 @@ The crate's own pieces of Go's libraries beyond the standard one: x/mod/semver's
 (libyaml-rs, which go-yaml ports) read into go-yaml's nodes and decoded by go-yaml's own rules.
 
 ```toml
-pr = { git = "https://forgejo.romaine.life/ordos/pr", tag = "<this repo's newest tag>" }
+pr = { git = "https://forgejo.romaine.life/ix/pr", tag = "<this repo's newest tag>" }
 ```
 
 ## Testing

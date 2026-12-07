@@ -2,7 +2,7 @@
 //! and linear) and the hold they take: one fixed read of a pull request's state, waits on
 //! its CI, its hand-over, a loop keeping open PRs fresh, following a merged PR to delivered
 //! or through its apply, and the strip's record of each. The Go package
-//! forgejo.romaine.life/ordos/pr in Rust, one module per Go file, each function ported as
+//! forgejo.romaine.life/ix/pr in Rust, one module per Go file, each function ported as
 //! the Go has it: its answers, its writes and its error wording.
 
 mod error;

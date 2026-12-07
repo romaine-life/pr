@@ -255,7 +255,7 @@ fn answer(f: &str, a: &[Value]) -> Option<Value> {
         "module_line" => val(gore::submatch(deliver::module_line(), &s(&a[0]))),
         "names" => json!(deliver::names(
             &s(&a[0]),
-            "forgejo.romaine.life/ordos/cluster"
+            "forgejo.romaine.life/ix/cluster"
         )),
         "go_mod_path" => val(gore::submatch(deliver::go_mod_path(), &s(&a[0]))),
         "read_topics" => {

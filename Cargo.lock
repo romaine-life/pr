@@ -35,7 +35,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 [[package]]
 name = "at-language"
 version = "0.0.0"
-source = "git+https://forgejo.romaine.life/ordos/language?tag=v0.1.0#b146891f0532af2b78038aad9e836b1fb6009d84"
+source = "git+https://forgejo.romaine.life/ix/language?tag=v0.1.0#b146891f0532af2b78038aad9e836b1fb6009d84"
 dependencies = [
  "cc",
  "libc",
@@ -52,14 +52,14 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 [[package]]
 name = "auth-client"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/auth-client?tag=v0.1.11#d1937bfdedf82ceca02038a5491f874c22f85690"
+source = "git+https://forgejo.romaine.life/ix/auth-client?tag=v0.1.11#d1937bfdedf82ceca02038a5491f874c22f85690"
 dependencies = [
  "base64",
  "fastrand",
  "getrandom 0.3.4",
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
- "gotime 0.1.0 (git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.5)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
+ "gotime 0.1.0 (git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.5)",
  "netclient",
  "p256",
  "serde",
@@ -151,9 +151,9 @@ dependencies = [
 [[package]]
 name = "cluster"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/cluster?tag=v0.1.5#b730e2dc738df28edfa4b842896bd13ea793e571"
+source = "git+https://forgejo.romaine.life/ix/cluster?tag=v0.1.5#b730e2dc738df28edfa4b842896bd13ea793e571"
 dependencies = [
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
  "netclient",
  "serde",
 ]
@@ -352,9 +352,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "forgejo-api"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/forgejo-api?tag=v0.1.12#04d2d5328f6b3ba09f19ec79d90031a59f50388c"
+source = "git+https://forgejo.romaine.life/ix/forgejo-api?tag=v0.1.12#04d2d5328f6b3ba09f19ec79d90031a59f50388c"
 dependencies = [
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
  "netclient",
  "serde",
  "serde_json",
@@ -495,16 +495,16 @@ dependencies = [
 [[package]]
 name = "goflag"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/goflag?tag=v0.1.3#2eb5274207d20fd8695c0365d3252373dce7185d"
+source = "git+https://forgejo.romaine.life/ix/goflag?tag=v0.1.3#2eb5274207d20fd8695c0365d3252373dce7185d"
 dependencies = [
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
- "gotime 0.1.0 (git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.5)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
+ "gotime 0.1.0 (git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.5)",
 ]
 
 [[package]]
 name = "gojson"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0#def8d9d9c4c131876fff612f879ad99a5e05a18e"
+source = "git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0#def8d9d9c4c131876fff612f879ad99a5e05a18e"
 dependencies = [
  "base64",
  "serde",
@@ -514,10 +514,10 @@ dependencies = [
 [[package]]
 name = "gojson"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.3#e438fe05d94c3f91463af18eb44126acbb3d1676"
+source = "git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.3#e438fe05d94c3f91463af18eb44126acbb3d1676"
 dependencies = [
  "base64",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.7)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.7)",
  "serde",
  "serde_json",
 ]
@@ -525,7 +525,7 @@ dependencies = [
 [[package]]
 name = "goos"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/goos?tag=v0.1.8#4ae26578fbf157609209c452b15fd9f12f890dfa"
+source = "git+https://forgejo.romaine.life/ix/goos?tag=v0.1.8#4ae26578fbf157609209c452b15fd9f12f890dfa"
 dependencies = [
  "gopath",
  "libc",
@@ -535,28 +535,28 @@ dependencies = [
 [[package]]
 name = "gopath"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gopath?tag=v0.1.4#9b85cb307481a43fcb0d4b0823b0a67f7a3a4b08"
+source = "git+https://forgejo.romaine.life/ix/gopath?tag=v0.1.4#9b85cb307481a43fcb0d4b0823b0a67f7a3a4b08"
 dependencies = [
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "gostrings"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
+source = "git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
 
 [[package]]
 name = "gostrings"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.7#324b93a86544bc82c9b32c5fd41f71042534157a"
+source = "git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.7#324b93a86544bc82c9b32c5fd41f71042534157a"
 
 [[package]]
 name = "gotime"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.5#3a370f54bb0d888311bc33254c73b3c3d6940047"
+source = "git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.5#3a370f54bb0d888311bc33254c73b3c3d6940047"
 dependencies = [
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
  "serde",
  "windows-sys 0.61.2",
 ]
@@ -564,9 +564,9 @@ dependencies = [
 [[package]]
 name = "gotime"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.7#9108ae20c81fba17e415eb1d65f55583df76f666"
+source = "git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.7#9108ae20c81fba17e415eb1d65f55583df76f666"
 dependencies = [
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.3)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.3)",
  "serde",
  "windows-sys 0.61.2",
 ]
@@ -909,10 +909,10 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "logline"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/logline?tag=v0.1.9#7552da7665ee83603f8f3bfc51befdd7fd646140"
+source = "git+https://forgejo.romaine.life/ix/logline?tag=v0.1.9#7552da7665ee83603f8f3bfc51befdd7fd646140"
 dependencies = [
  "chrono",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
  "regex",
 ]
 
@@ -946,13 +946,13 @@ dependencies = [
 [[package]]
 name = "netclient"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/netclient?tag=v0.1.8#dde84620377d58dc534845c5525075a74b2e1456"
+source = "git+https://forgejo.romaine.life/ix/netclient?tag=v0.1.8#dde84620377d58dc534845c5525075a74b2e1456"
 dependencies = [
  "bytes",
  "fastrand",
  "flate2",
  "futures",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
  "http",
  "http-body-util",
  "hyper",
@@ -1051,11 +1051,11 @@ dependencies = [
  "forgejo-api",
  "getrandom 0.3.4",
  "goflag",
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
  "goos",
  "gopath",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.7)",
- "gotime 0.1.0 (git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.7)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.7)",
+ "gotime 0.1.0 (git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.7)",
  "libyaml-rs",
  "logline",
  "netclient",
@@ -1478,14 +1478,14 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 [[package]]
 name = "strip-protocol"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/strip-protocol?tag=v0.1.23#cb2d77327f6d209a0ea7d82da33669c835d721b2"
+source = "git+https://forgejo.romaine.life/ix/strip-protocol?tag=v0.1.23#cb2d77327f6d209a0ea7d82da33669c835d721b2"
 dependencies = [
  "at-language",
- "gojson 0.1.0 (git+https://forgejo.romaine.life/ordos/gojson?tag=v0.1.0)",
+ "gojson 0.1.0 (git+https://forgejo.romaine.life/ix/gojson?tag=v0.1.0)",
  "goos",
  "gopath",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4)",
- "gotime 0.1.0 (git+https://forgejo.romaine.life/ordos/gotime?tag=v0.1.5)",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ix/gostrings?tag=v0.1.4)",
+ "gotime 0.1.0 (git+https://forgejo.romaine.life/ix/gotime?tag=v0.1.5)",
  "libc",
  "serde",
  "socket2",
