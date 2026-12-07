@@ -671,9 +671,8 @@ pub const REPORT_FAILED: &str = "failed";
 const NAS_APPLIER: &str = "homesvc/nas";
 
 /// homesvc's own repo: homesvc updates itself on the NAS from its release, and reports that
-/// as an apply whose commit is the release's (AHT-177, AHT-254). It is ordos/homesvc until the
-/// move to the ix organization, ix/homesvc after; both are taken while it moves.
-const HOMESVC_REPOS: [&str; 2] = ["ordos/homesvc", "ix/homesvc"];
+/// as an apply whose commit is the release's (AHT-177, AHT-254, ORD-78).
+const HOMESVC_REPOS: [&str; 1] = ["ix/homesvc"];
 
 /// What anvil says on the PR it landed when the change bumps no Go user of its
 /// library (MQ-14).

@@ -333,9 +333,9 @@ pub(crate) fn repo_ref(s: &str) -> Option<(String, String)> {
     Some((s.to_string(), host))
 }
 
-/// Owners that exist only on Forgejo: ordos, and ix, which its repositories move to. A bare
-/// `ordos/kb` names Forgejo's; romaine-life and nelsong6 are on GitHub too and stay its.
-const FORGEJO_ONLY_OWNERS: [&str; 2] = ["ordos", "ix"];
+/// Owners that exist only on Forgejo: ix (ORD-62, ORD-78). A bare `ix/kb` names Forgejo's;
+/// romaine-life and nelsong6 are on GitHub too and stay its.
+const FORGEJO_ONLY_OWNERS: [&str; 1] = ["ix"];
 
 /// Names the GitHub owner a bare repo name belongs to, on a machine whose PRs are mostly
 /// one organization's.

@@ -305,11 +305,10 @@ fn merge_queues_statuses_count_while_anvil_switches() {
     assert_eq!(own.map(|s| s.context), Some("anvil".to_string()));
 }
 
-// A bare owner/repo is GitHub's, but ordos and ix are Forgejo's alone.
+// A bare owner/repo is GitHub's, but ix is Forgejo's alone.
 #[test]
 fn a_bare_forgejo_only_owner_names_forgejo() {
     let host = |s: &str| crate::gh::repo_ref(s).map(|(_, h)| h);
-    assert_eq!(host("ordos/kb"), Some(forgejo::HOST.to_string()));
     assert_eq!(host("ix/kb"), Some(forgejo::HOST.to_string()));
     assert_eq!(host("romaine-life/anvil"), Some(String::new()));
     assert_eq!(host("nelsong6/forgejo"), Some(String::new()));
