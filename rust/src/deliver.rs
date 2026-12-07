@@ -2082,10 +2082,10 @@ impl Look {
             return Ok(false);
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
-        if !comments
-            .iter()
-            .any(|c| forgejo::is_queue_user(&c.user.login) && forgejo::queue_said(&c.body).is_some_and(|s| s.starts_with(NO_BUMP_SAID)))
-        {
+        if !comments.iter().any(|c| {
+            forgejo::is_queue_user(&c.user.login)
+                && forgejo::queue_said(&c.body).is_some_and(|s| s.starts_with(NO_BUMP_SAID))
+        }) {
             return Ok(false);
         }
         let gomod = match self.forge().file(&own.repo, &own.tag, "go.mod") {

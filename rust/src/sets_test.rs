@@ -285,7 +285,9 @@ fn a_members_own_failure_is_its_own_stop() {
 fn anvils_renamed_statuses_count_as_merge_queues() {
     assert!(crate::land::set_test_failed(SET_TEST_FAILED));
     assert!(crate::land::set_test_failed("CI failed: anvil / group"));
-    assert!(!crate::land::set_test_failed("CI failed: Suite go / check-test-linux"));
+    assert!(!crate::land::set_test_failed(
+        "CI failed: Suite go / check-test-linux"
+    ));
     let st = |context: &str, created: &str| forgejo::Status {
         context: context.into(),
         status: "pending".into(),

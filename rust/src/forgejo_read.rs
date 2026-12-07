@@ -160,10 +160,9 @@ pub(crate) fn split_queue(
         // While it is renamed anvil (MQ-41) a head can carry its status under both names:
         // the newer says where the PR is.
         if forgejo::is_queue_context(&s.context, forgejo::QUEUE_CONTEXT) {
-            if queue
-                .as_ref()
-                .is_none_or(|q: &forgejo::Status| forgejo::unix(&s.created) >= forgejo::unix(&q.created))
-            {
+            if queue.as_ref().is_none_or(|q: &forgejo::Status| {
+                forgejo::unix(&s.created) >= forgejo::unix(&q.created)
+            }) {
                 queue = Some(s);
             }
         } else {
