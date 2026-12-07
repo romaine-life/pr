@@ -11,7 +11,7 @@
 //! without releasing it (AGT-20). Whatever an agent used to start by hand, strip-owner
 //! starts: a release workflow that only runs when dispatched, and the dependency bump of
 //! each downstream repo off pipeline-templates' suites. Both are safe to start twice. A
-//! downstream repo on the suites gets its bump from merge-queue, which writes it onto its
+//! downstream repo on the suites gets its bump from anvil, which writes it onto its
 //! main once the release it takes is tagged (MQ-8), so strip-owner starts nothing for it and
 //! waits for its main.
 
@@ -226,7 +226,7 @@ pub(crate) const WORKFLOW_DIR: &str = ".forgejo/workflows/";
 /// A repo on pipeline-templates' suites (PIPT-12) keeps no workflows of its own: its
 /// ci-<suite> topics name its suites, and Forgejo runs them from there as <suite>/<file>.
 pub(crate) const SUITES_REPO: &str = "romaine-life/pipeline-templates";
-/// The Go suite's take-up workflow, which strip-owner started before merge-queue wrote the
+/// The Go suite's take-up workflow, which strip-owner started before anvil wrote the
 /// bumps: a target still recorded as following one is waited for on its main like any
 /// other on the suites.
 const OLD_SUITE_BUMP: &str = "go/dependencies.yml";
@@ -675,10 +675,9 @@ const NAS_APPLIER: &str = "homesvc/nas";
 /// move to the ix organization, ix/homesvc after; both are taken while it moves.
 const HOMESVC_REPOS: [&str; 2] = ["ordos/homesvc", "ix/homesvc"];
 
-/// What merge-queue says on the PR it landed when the change bumps no Go user of its
+/// What anvil says on the PR it landed when the change bumps no Go user of its
 /// library (MQ-14).
-/// (after its name, merge-queue or anvil: forgejo::queue_said).
-const NO_BUMP_SAID: &str = "writes no dependency bump for this change.";
+const NO_BUMP_SAID: &str = "anvil writes no dependency bump for this change.";
 
 /// How old a take-up PR is before an unmergeable one is a conflict: Forgejo calls a PR
 /// unmergeable while it checks a newly pushed head.
@@ -780,7 +779,7 @@ impl Look {
                     t.job = e.delivery_job();
                 }
                 t.delivers = !t.job.is_empty();
-                // A downstream repo on the suites takes the module up by merge-queue's bump on
+                // A downstream repo on the suites takes the module up by anvil's bump on
                 // its main (MQ-8), which its step's words say; set on each look, so a target
                 // kept before the field says it too.
                 t.queue_bumps = listed && !t.needs.is_empty();
@@ -793,7 +792,7 @@ impl Look {
                 }
                 if t.released {
                     // A downstream repo off the suites that already carried it took no time of
-                    // ours. One on the suites waits for merge-queue's bump, which comes after
+                    // ours. One on the suites waits for anvil's bump, which comes after
                     // the release that listed it, so its wait to a release is the step's;
                     // settled on the look that listed it, it took none. A run that released
                     // nothing, or a take-up nothing released, gives no release time.
@@ -958,7 +957,7 @@ impl Look {
         }
         let branch = self.forge().default_branch(&t.repo)?;
         if t.run == OLD_SUITE_BUMP {
-            // Started before merge-queue wrote the bumps: main is what is waited for now.
+            // Started before anvil wrote the bumps: main is what is waited for now.
             (t.started, t.run, t.retried, t.retook, t.updated) = (
                 0,
                 String::new(),
@@ -1005,7 +1004,7 @@ impl Look {
             let (_, listed) = self.suites(&t.repo)?;
             let on_main = self.carries(&t.repo, &branch, &t.mod_path, &module, &version)?;
             if listed {
-                // A repo on the suites takes the module up by merge-queue's bump (MQ-8), read
+                // A repo on the suites takes the module up by anvil's bump (MQ-8), read
                 // on each look.
                 if on_main {
                     return self.took_up(n, t, &branch, "", now);
@@ -1157,7 +1156,7 @@ impl Look {
     }
 
     /// What a complete draft whose runs all passed waits on where a landing's batch was to
-    /// publish it: nothing while merge-queue's delivery status holds it, and where that
+    /// publish it: nothing while anvil's delivery status holds it, and where that
     /// status failed, the batch's word. Without the status, nothing.
     fn batch_unpublished(
         &self,
@@ -1183,7 +1182,7 @@ impl Look {
             )
             .text("commit", &short(&r.commit))
             .row("batch", &crate::pcwords::batch_link(&s))
-            .text("merge-queue", &s.description)
+            .text("anvil", &s.description)
             .row("waiting for", "a published release holding the change");
         let number = crate::pcwords::batch_run(&s);
         if number != 0 {
@@ -1197,7 +1196,7 @@ impl Look {
         }
         x.claude(
             "rerun",
-            "its release run, run again on Forgejo, which publishes and delivers it itself now that merge-queue no longer holds it, for a fault outside the change",
+            "its release run, run again on Forgejo, which publishes and delivers it itself now that anvil no longer holds it, for a fault outside the change",
         )
         .to_string()
     }
@@ -1992,7 +1991,7 @@ impl Look {
     }
 
     /// What a target on the suites hears while its main doesn't carry the module: nothing,
-    /// until merge-queue says on the PR it landed that it couldn't write the repo's bump.
+    /// until anvil says on the PR it landed that it couldn't write the repo's bump.
     fn bump_refused(
         &self,
         n: &Note,
@@ -2005,15 +2004,15 @@ impl Look {
             return Ok(String::new());
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
-        // In merge-queue's name or anvil's after the rename (MQ-41).
         let prefix = format!(
-            "couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
+            "{} couldn't write {}'s dependency bump for this change, so it doesn't take it yet: ",
+            forgejo::QUEUE_USER,
             t.repo
         );
         let mut why: Option<String> = None;
         for c in &comments {
-            if let Some(rest) = forgejo::queue_said(&c.body).and_then(|s| s.strip_prefix(&prefix))
-                && forgejo::is_queue_user(&c.user.login)
+            if let Some(rest) = c.body.strip_prefix(&prefix)
+                && c.user.login == forgejo::QUEUE_USER
             {
                 why = Some(rest.to_string());
             }
@@ -2028,11 +2027,11 @@ impl Look {
         Ok(new_notice("Dependency bump failed", &n.title, &n.url)
             .text("repo", &name)
             .text("version", &wants)
-            .text("merge-queue", &why)
+            .text("anvil", &why)
             .row("waiting for", &format!("{} of {name} requiring {wants} or newer", code(branch)))
             .claude(
                 "fix",
-                &format!("a PR of {name}'s own moving its go.mod to {module} {version}, for what merge-queue's go command refused"),
+                &format!("a PR of {name}'s own moving its go.mod to {module} {version}, for what anvil's go command refused"),
             )
             .to_string())
     }
@@ -2064,7 +2063,7 @@ impl Look {
     }
 
     /// Says t, a repo on the suites listed to take up the PR's own module at its release, is
-    /// no target: merge-queue said on the PR that it writes no repo's bump for the change.
+    /// no target: anvil said on the PR that it writes no repo's bump for the change.
     fn no_bump(&self, n: &Note, targets: &[Target], t: &Target) -> Result<bool> {
         if !t.queue_bumps || t.released || n.host != forgejo::HOST || n.commit() {
             return Ok(false);
@@ -2083,10 +2082,10 @@ impl Look {
             return Ok(false);
         }
         let comments = self.forge().comments(&n.repo, n.number)?;
-        if !comments.iter().any(|c| {
-            forgejo::is_queue_user(&c.user.login)
-                && forgejo::queue_said(&c.body).is_some_and(|s| s.starts_with(NO_BUMP_SAID))
-        }) {
+        if !comments
+            .iter()
+            .any(|c| c.user.login == forgejo::QUEUE_USER && c.body.starts_with(NO_BUMP_SAID))
+        {
             return Ok(false);
         }
         let gomod = match self.forge().file(&own.repo, &own.tag, "go.mod") {

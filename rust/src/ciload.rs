@@ -1,5 +1,5 @@
 //! Forgejo's CI load (ciload.go): the jobs waiting and running in each organization, the
-//! PRs in merge-queue's line, and the runners.
+//! PRs in anvil's line, and the runners.
 
 use std::collections::HashSet;
 
@@ -9,9 +9,9 @@ use crate::Result;
 use crate::forgejo_read::is_draft;
 
 /// Reads Forgejo's CI load (AGT-43): every job waiting and running in each organization
-/// the sign-in is in, and the PRs in merge-queue's line. Each PR new to the line has its
+/// the sign-in is in, and the PRs in anvil's line. Each PR new to the line has its
 /// timeline read for its place, when the queue label was last added; one held already
-/// keeps the place held knew. A draft carrying the label is left out: merge-queue refuses
+/// keeps the place held knew. A draft carrying the label is left out: anvil refuses
 /// it until it is marked ready, so it waits on its author, not the line. On a failure the
 /// load held is answered beside the error, as Go returns it.
 #[allow(clippy::result_large_err)]
@@ -122,7 +122,7 @@ fn path_unescape(s: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// Reads one PR to say whether it is in merge-queue's line: open, not a draft, carrying the
+/// Reads one PR to say whether it is in anvil's line: open, not a draft, carrying the
 /// queue label. Its place is known's when the line already held it, else read from its
 /// timeline. A pull request event says only that the PR changed, so this is the one read a
 /// label change costs (AGT-43). On a failure reading its place, the PR is answered beside
@@ -137,7 +137,7 @@ pub fn read_queued(
     let p = c
         .pr(repo, number)
         .map_err(|e| (QueuedPR::default(), e.into()))?;
-    let labelled = p.labels.iter().any(|l| forgejo::is_queue_label(&l.name));
+    let labelled = p.labels.iter().any(|l| l.name == forgejo::QUEUE_LABEL);
     if !labelled || p.state != "open" || p.merged || is_draft(&p) {
         return Ok((
             QueuedPR {

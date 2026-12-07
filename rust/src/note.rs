@@ -63,7 +63,7 @@ pub(crate) struct FullRead {
     pub opened: i64,
     pub merged: i64,
     pub stages: Stages,
-    /// merge-queue's place for a PR waiting in line, and the PR it links.
+    /// anvil's place for a PR waiting in line, and the PR it links.
     pub queue: String,
     pub ahead: String,
 }

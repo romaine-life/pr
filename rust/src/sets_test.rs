@@ -144,8 +144,8 @@ fn set_site(queue_desc: &str) -> HashMap<String, Value> {
         r.insert(
             format!("/repos/{repo}/commits/{sha}/status"),
             json!({"statuses": [
-                status("merge-queue / group", "failure", "the set's test"),
-                status("merge-queue", "failure", queue_desc),
+                status("anvil / group", "failure", "the set's test"),
+                status("anvil", "failure", queue_desc),
             ]}),
         );
         let n = if repo == "o/app" { 5 } else { 2 };
@@ -162,11 +162,11 @@ fn status_shows_the_set_its_members_and_its_test() {
     write_set_for_test(&c, "o/app", &p, &mut out);
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "\nSET (2), lands as one from its root o/lib#2; its test is merge-queue / group on every head:\n\
+        "\nSET (2), lands as one from its root o/lib#2; its test is anvil / group on every head:\n\
          \x20 o/lib#2 (root)  OPEN  head=bbbbbbb  not handed over  set's test: FAILURE  o/lib change\n\
-         \x20     merge-queue: failure, CI failed: merge-queue / group\n\
+         \x20     anvil: failure, CI failed: anvil / group\n\
          \x20 o/app#5 (on o/lib#2)  OPEN  head=aaaaaaa  in line  set's test: FAILURE  o/app change\n\
-         \x20     merge-queue: failure, CI failed: merge-queue / group\n"
+         \x20     anvil: failure, CI failed: anvil / group\n"
     );
 }
 
@@ -278,36 +278,6 @@ fn a_members_own_failure_is_its_own_stop() {
     assert!(s.set.is_empty());
     assert_eq!(s.head, "aaaaaaa1111");
     assert!(s.problem.contains("Merge stopped"), "{}", s.problem);
-}
-
-// merge-queue is being renamed anvil (MQ-41): its statuses and words count under either name.
-#[test]
-fn anvils_renamed_statuses_count_as_merge_queues() {
-    assert!(crate::land::set_test_failed(SET_TEST_FAILED));
-    assert!(crate::land::set_test_failed("CI failed: anvil / group"));
-    assert!(!crate::land::set_test_failed(
-        "CI failed: Suite go / check-test-linux"
-    ));
-    let st = |context: &str, created: &str| forgejo::Status {
-        context: context.into(),
-        status: "pending".into(),
-        created: created.into(),
-        ..Default::default()
-    };
-    let (ci, own) = crate::forgejo_read::split_queue(vec![
-        st("merge-queue", "2026-12-06T10:00:00Z"),
-        st("anvil", "2026-12-06T11:00:00Z"),
-        st("Suite go / scope (pull_request)", "2026-12-06T10:00:00Z"),
-    ]);
-    assert_eq!(ci.len(), 1);
-    assert_eq!(own.map(|s| s.context), Some("anvil".to_string()));
-}
-
-#[test]
-fn a_stop_in_anvils_words_names_the_set() {
-    let c = serve(set_site("CI failed: anvil / group"));
-    let stop = queue_stop(&c, &r("o/app", 5)).unwrap();
-    assert!(!stop.set.is_empty(), "{stop:?}");
 }
 
 // A bare owner/repo is GitHub's, but ordos and ix are Forgejo's alone.

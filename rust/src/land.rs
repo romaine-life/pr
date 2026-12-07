@@ -1,4 +1,4 @@
-//! Handing a PR over to land (land.go): merge-queue's label on Forgejo, the strip's land
+//! Handing a PR over to land (land.go): anvil's label on Forgejo, the strip's land
 //! record, and owning or giving a PR.
 
 use std::io::Write;
@@ -18,9 +18,9 @@ use crate::{Error, Result};
 /// wrong.
 const QUEUE_COLOR: &str = "#bfbfbf";
 
-/// Gives a PR over to land, and to strip-owner to follow. On Forgejo merge-queue lands it
+/// Gives a PR over to land, and to strip-owner to follow. On Forgejo anvil lands it
 /// (RLMQ-1): hand puts the queue label on it, and strip-owner holds the session, wakes it
-/// with what merge-queue says stopped the PR, and follows the merge to delivered. The caller
+/// with what anvil says stopped the PR, and follows the merge to delivered. The caller
 /// stops, told what landing does (HANDED_OFF). One already merged is followed to delivered.
 /// A draft or a stacked PR stays the session's, and says so.
 pub fn hand(r: &Ref) -> Result<()> {
@@ -80,7 +80,7 @@ pub(crate) fn hand_on(c: &forgejo::Client, r: &Ref) -> Result<()> {
         refresh(r, false)?;
     } else {
         if pr_state(&p) == "OPEN" {
-            enqueue(c, r, &p).map_err(|e| e.wrap("not in merge-queue: "))?;
+            enqueue(c, r, &p).map_err(|e| e.wrap("not in anvil: "))?;
         }
         record(
             r,
@@ -114,24 +114,22 @@ pub(crate) fn hand_on(c: &forgejo::Client, r: &Ref) -> Result<()> {
 }
 
 /// Puts the queue label on p, making the label in the repo first where it has none. A PR
-/// already carrying it that merge-queue stopped has it taken off and put back, which asks
-/// merge-queue for a fresh look: how a refused merge fixed outside the PR, with no push,
+/// already carrying it that anvil stopped has it taken off and put back, which asks
+/// anvil for a fresh look: how a refused merge fixed outside the PR, with no push,
 /// gets landed (RLAHT-3). One already in line keeps its place, which is when the label was
 /// last added.
 fn enqueue(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<()> {
-    if let Some(l) = p.labels.iter().find(|l| forgejo::is_queue_label(&l.name)) {
+    if let Some(l) = p.labels.iter().find(|l| l.name == forgejo::QUEUE_LABEL) {
         if queue_failure(c, r, p)?.is_none() {
             return Ok(());
         }
         c.remove_label(&r.repo, r.number, l.id)?;
         return Ok(c.add_label(&r.repo, r.number, l.id)?);
     }
-    // The label is being renamed `anvil` (MQ-41): the repo's `anvil` label is used where it
-    // has one, and anvil takes either.
     let labels = c.labels(&r.repo)?;
     let mut id = 0;
     for l in &labels {
-        if l.name == forgejo::NEW_QUEUE_LABEL || (id == 0 && l.name == forgejo::QUEUE_LABEL) {
+        if l.name == forgejo::QUEUE_LABEL {
             id = l.id;
         }
     }
@@ -140,15 +138,15 @@ fn enqueue(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<()> {
             &r.repo,
             forgejo::QUEUE_LABEL,
             QUEUE_COLOR,
-            "merge-queue lands this pull request (RLMQ-1)",
+            "anvil lands it once CI passes",
         )?;
         id = l.id;
     }
     Ok(c.add_label(&r.repo, r.number, id)?)
 }
 
-/// merge-queue's failure on p's head while it counts: written at or after the latest
-/// addition of the queue label, as merge-queue reads it. None for none.
+/// anvil's failure on p's head while it counts: written at or after the latest
+/// addition of the queue label, as anvil reads it. None for none.
 fn queue_failure(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<Option<forgejo::Status>> {
     let statuses = c.statuses(&r.repo, &p.head.sha)?;
     let (_, own) = split_queue(statuses);
@@ -162,7 +160,7 @@ fn queue_failure(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<Option
             && e.body == "1"
             && e.label
                 .as_ref()
-                .is_some_and(|l| forgejo::is_queue_label(&l.name))
+                .is_some_and(|l| l.name == forgejo::QUEUE_LABEL)
         {
             added = added.max(forgejo::unix(&e.created));
         }
@@ -173,7 +171,7 @@ fn queue_failure(c: &forgejo::Client, r: &Ref, p: &forgejo::Pr) -> Result<Option
     Ok(Some(own))
 }
 
-/// One look at a Forgejo PR handed over: what merge-queue says stopped it, for its session
+/// One look at a Forgejo PR handed over: what anvil says stopped it, for its session
 /// to fix, with the head it was found on, so a push past that head makes it moot. Nothing
 /// while it is in line, landed or closed. Nelson reads it in the window as much as Claude
 /// does, so it is a notice of what happened and what lands the PR. Answers (problem, head).
@@ -182,19 +180,11 @@ pub fn queue_problem(c: &forgejo::Client, r: &Ref) -> Result<(String, String)> {
 }
 
 /// How anvil words a set member's stop when the set's test failed: the set is tested once, by
-/// its root, and every member is judged by that test (merge-queue's ciPrefix + groupContext),
+/// its root, and every member is judged by that test (anvil's ciPrefix + groupContext),
 /// so every member stops for it at once.
-pub const SET_TEST_FAILED: &str = "CI failed: merge-queue / group";
+pub const SET_TEST_FAILED: &str = "CI failed: anvil / group";
 
-/// Whether a stop is the set's test failing, in merge-queue's words or anvil's after the
-/// rename (MQ-41).
-pub(crate) fn set_test_failed(description: &str) -> bool {
-    description
-        .strip_prefix("CI failed: ")
-        .is_some_and(|c| forgejo::is_queue_context(c, "merge-queue / group"))
-}
-
-/// What merge-queue says stopped a Forgejo PR (queue_problem's problem and head) and, when
+/// What anvil says stopped a Forgejo PR (queue_problem's problem and head) and, when
 /// that is its set's test failing, the set (MQ-27): every member, the root first, then by
 /// repository. The same failure stops every member at once, so whoever follows them tells it
 /// once for the set, not once per member.
@@ -214,14 +204,14 @@ pub fn queue_stop(c: &forgejo::Client, r: &Ref) -> Result<Stop> {
     let Some(stopped) = queue_failure(c, r, &p)? else {
         return Ok(Stop::default());
     };
-    if set_test_failed(&stopped.description)
+    if stopped.description == SET_TEST_FAILED
         && let (Some(set), _) = c.set(&r.repo, &p)?
     {
         return Ok(set_stop(&set, &stopped));
     }
     let n = new_notice("Merge stopped", &p.title, &p.html_url)
         .text("commit", &short(&p.head.sha))
-        .text("merge-queue", &stopped.description)
+        .text("anvil", &stopped.description)
         .row(
             "waiting for",
             &format!(
@@ -243,7 +233,7 @@ pub(crate) fn set_stop(set: &forgejo::Set, stopped: &forgejo::Status) -> Stop {
     let mut order = vec![root];
     order.extend(set.members.iter().filter(|m| m.id() != root.id()));
     let mut n = new_notice("Set stopped", &root.pr.title, &root.pr.html_url)
-        .text("merge-queue", &stopped.description);
+        .text("anvil", &stopped.description);
     for m in &order {
         n = n.text(
             &m.id(),
