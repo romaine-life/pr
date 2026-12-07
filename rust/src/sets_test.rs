@@ -92,7 +92,7 @@ fn serve(routes: HashMap<String, Value>) -> forgejo::Client {
 
 fn pr(repo: &str, n: i64, sha: &str, queued: bool) -> Value {
     let labels = if queued {
-        json!([{"id": 1, "name": "queue"}])
+        json!([{"id": 1, "name": "anvil"}])
     } else {
         json!([])
     };
