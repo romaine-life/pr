@@ -326,8 +326,16 @@ pub(crate) fn repo_ref(s: &str) -> Option<(String, String)> {
     if !found || !valid_name(owner) || !valid_name(name) {
         return None;
     }
+    // A bare owner/repo is GitHub's, except under the owners only Forgejo has.
+    if host.is_empty() && FORGEJO_ONLY_OWNERS.contains(&owner) {
+        host = forgejo::HOST.to_string();
+    }
     Some((s.to_string(), host))
 }
+
+/// Owners that exist only on Forgejo: ordos, and ix, which its repositories move to. A bare
+/// `ordos/kb` names Forgejo's; romaine-life and nelsong6 are on GitHub too and stay its.
+const FORGEJO_ONLY_OWNERS: [&str; 2] = ["ordos", "ix"];
 
 /// Names the GitHub owner a bare repo name belongs to, on a machine whose PRs are mostly
 /// one organization's.

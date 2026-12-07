@@ -309,3 +309,17 @@ fn a_stop_in_anvils_words_names_the_set() {
     let stop = queue_stop(&c, &r("o/app", 5)).unwrap();
     assert!(!stop.set.is_empty(), "{stop:?}");
 }
+
+// A bare owner/repo is GitHub's, but ordos and ix are Forgejo's alone.
+#[test]
+fn a_bare_forgejo_only_owner_names_forgejo() {
+    let host = |s: &str| crate::gh::repo_ref(s).map(|(_, h)| h);
+    assert_eq!(host("ordos/kb"), Some(forgejo::HOST.to_string()));
+    assert_eq!(host("ix/kb"), Some(forgejo::HOST.to_string()));
+    assert_eq!(host("romaine-life/anvil"), Some(String::new()));
+    assert_eq!(host("nelsong6/forgejo"), Some(String::new()));
+    assert_eq!(
+        host("https://forgejo.romaine.life/romaine-life/anvil"),
+        Some(forgejo::HOST.to_string())
+    );
+}
