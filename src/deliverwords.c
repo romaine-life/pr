@@ -25,9 +25,7 @@ static void pr_path_clean(str p, struct buf *out) {
     }
     while (r < p.len) {
         size_t w = out->len - base;
-        if (p.ptr[r] == '/') {
-            r++;
-        } else if (p.ptr[r] == '.' && (r + 1 == p.len || p.ptr[r + 1] == '/')) {
+        if (p.ptr[r] == '/' || (p.ptr[r] == '.' && (r + 1 == p.len || p.ptr[r + 1] == '/'))) {
             r++;
         } else if (p.ptr[r] == '.' && p.ptr[r + 1] == '.' && (r + 2 == p.len || p.ptr[r + 2] == '/')) {
             r += 2;
@@ -687,9 +685,10 @@ bool pr_main_only(const struct sproto_check *c) {
 
 int64_t pr_late_after(int64_t usual) {
     if (usual <= 0) {
-        return 30 * 60;
+        return (int64_t)30 * 60;
     }
-    return 3 * usual > 10 * 60 ? 3 * usual : 10 * 60;
+    int64_t least = (int64_t)10 * 60;
+    return 3 * usual > least ? 3 * usual : least;
 }
 
 // --- Runs on a commit -----------------------------------------------------------------------------
@@ -1038,6 +1037,21 @@ const struct pr_install *pr_installed_of(const struct pr_installs *l, str repo) 
     return nullptr;
 }
 
+// A new install at the end of l, owning nothing yet.
+static struct pr_install *pr_installs_push(struct pr_installs *l) {
+    if (l->len == l->cap) {
+        size_t cap = l->cap == 0 ? 8 : l->cap * 2;
+        l->items = ALLOC_RESIZE(alloc_heap(), l->items, l->cap, cap);
+        l->cap = cap;
+    }
+    if (l->items == nullptr) {
+        fault("pr: no room for an install");
+    }
+    struct pr_install *it = &l->items[l->len++];
+    *it = (struct pr_install){0};
+    return it;
+}
+
 // An app's field as a string, "" where it has none or another kind.
 static str pr_toml_string(toml_datum_t app, const char *key) {
     if (app.type != TOML_TABLE) {
@@ -1082,13 +1096,7 @@ enum status pr_parse_list(str text, struct pr_installs *out, struct pr_error *er
         str repo = pr_toml_string(app, "repo");
         struct pr_install *it = (struct pr_install *)pr_installed_of(out, repo);
         if (it == nullptr) {
-            if (out->len == out->cap) {
-                size_t cap = out->cap == 0 ? 8 : out->cap * 2;
-                out->items = ALLOC_RESIZE(alloc_heap(), out->items, out->cap, cap);
-                out->cap = cap;
-            }
-            it = &out->items[out->len++];
-            *it = (struct pr_install){0};
+            it = pr_installs_push(out);
         }
         pr_buf_set(&it->tool, tool);
         pr_buf_set(&it->repo, repo);

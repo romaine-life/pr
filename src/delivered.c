@@ -430,6 +430,9 @@ STATUS static enum status pr_carriers(const struct pr_look *l, str repo, str bra
                 newest = &runs->items[i];
             }
         }
+        if (newest == nullptr) {
+            continue; // each workflow came from a run of it
+        }
         struct pr_run_facts m;
         s = pr_facts_read(l, repo, newest, &m, err);
         const struct pr_failed_run *f = pr_failed_run_of(on_sha, newest->index);
