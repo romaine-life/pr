@@ -799,12 +799,12 @@ enum status pr_ready_on(struct forgejo_client *c, const struct pr_ref *r, const 
     if (!opt->dry_run) {
         struct buf sink;
         buf_init(&sink, alloc_heap());
-        st = pr_watch(r, STR(""), 30 * 60 * 1000, pr_out_buf(&sink), err);
+        enum status watched = pr_watch(r, STR(""), 30ULL * 60 * 1000, pr_out_buf(&sink), err);
         buf_drop(&sink);
-        if (st != status_ok && err->kind != pr_not_green) {
+        if (watched != status_ok && err->kind != pr_not_green) {
+            st = status_failed;
             goto out;
         }
-        st = status_ok;
     }
     decl_drop(&forgejo_pr_decl, &pr);
     pr = (struct forgejo_pr){0};

@@ -16,7 +16,7 @@ void pr_set_poll_every_ms(uint64_t ms) {
 
 // How long a head on a repo that runs CI may go with no check reported before the watch calls it
 // no CI.
-#define PR_NO_CI_GRACE_MS (3U * 60U * 1000U)
+#define PR_NO_CI_GRACE_MS (3ULL * 60 * 1000)
 
 void pr_settle_init(struct pr_settle *s, uint64_t timeout_ms, uint64_t now_ms) {
     *s = (struct pr_settle){.timeout_ms = timeout_ms, .deadline_ms = now_ms + timeout_ms, .since_ms = now_ms,
