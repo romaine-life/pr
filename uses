@@ -23,3 +23,7 @@ ix/strip-protocol
 ix/language
 # A workflow file, read as go-yaml reads one, to say why a job was skipped.
 libyaml
+# What the home cluster runs from a repo, which a delivery waits for (AGENT-234).
+ix/cluster
+# at-update's list and an app's at-app.toml, read as the toml crate reads them.
+tomlc17

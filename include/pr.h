@@ -13,6 +13,7 @@
 #define PR_H
 
 #include "base.h"
+#include "cluster.h"
 #include "forgejo.h"
 #include "logline.h"
 #include "sproto.h"
@@ -296,5 +297,121 @@ STATUS enum status pr_rerun(const struct pr_log_target *t, str job, struct pr_ou
 STATUS enum status pr_runners(const struct pr_log_target *t, str job, struct pr_out w, struct pr_error *err);
 // Prints the jobs waiting for a runner on the home Forgejo, whose and how long each has waited.
 STATUS enum status pr_ci_queue(struct pr_out w, struct pr_error *err);
+
+// --- Following a merged PR to delivered (deliver.go, AHT-69) ----------------------------------------
+
+// An app at-update installs here from a repo, and its installed tag.
+struct pr_install {
+    struct buf tool;
+    struct buf repo;
+    struct buf tag;
+};
+// What at-update installed here, one per repo.
+struct pr_installs {
+    struct pr_install *items;
+    size_t len;
+    size_t cap;
+};
+void pr_installs_drop(struct pr_installs *l);
+// The install of repo, or nullptr.
+const struct pr_install *pr_installed_of(const struct pr_installs *l, str repo);
+// `at-update list`'s answer (TOML), by repo: each app's name, repo and tag.
+STATUS enum status pr_parse_list(str text, struct pr_installs *out, struct pr_error *err);
+// The Rust asked at-update itself; starting it isn't ported, so this fails saying so. A caller
+// gives the look an installed function of its own.
+STATUS enum status pr_read_installed(struct pr_installs *out, struct pr_error *err);
+
+// An applier's word on applying a repo where it runs (at.activity/v1, its source homesvc/nas or
+// avatars/home): its action, why it failed, the commit it applied (in full), and when.
+#define PR_REPORT_APPLIED "applied"
+#define PR_REPORT_FAILED "failed"
+struct pr_apply_report {
+    struct buf action;
+    struct buf reason;
+    struct buf to;
+    int64_t at;
+};
+struct pr_apply_reports {
+    struct pr_apply_report *items;
+    size_t len;
+    size_t cap;
+};
+void pr_apply_reports_drop(struct pr_apply_reports *l);
+
+// What the installer on a home PC said of an app: the release it installed, or why it couldn't.
+struct pr_pc_report {
+    struct buf pc;
+    struct buf version; // "" for a failure
+    struct buf failed;
+    int64_t at;
+};
+struct pr_pc_reports {
+    struct pr_pc_report *items;
+    size_t len;
+    size_t cap;
+};
+void pr_pc_reports_drop(struct pr_pc_reports *l);
+// Whether an activity source is a PC's installer, whose word counts: at-update (AHT-231).
+bool pr_install_source(str source);
+// One activity-topic message's fields, as pr_pc_report_of reads them.
+struct pr_pc_message {
+    str source;
+    str machine;
+    str action;
+    str type;
+    str name;
+    str to;
+    str reason;
+    int64_t at;
+};
+// Reads a message as an installer's word of tool from a PC: an install or upgrade naming the
+// release, or a failed step installing it; false (and *out untouched) for any other.
+bool pr_pc_report_of(const struct pr_pc_message *m, str tool, struct pr_pc_report *out);
+
+// What one look at a delivery needs. forge is the home Forgejo; each function is given context.
+// installed, cluster, reports and pc_reports are nullptr where there is nothing of theirs to wait
+// for: no at-update here, no cluster, no applier, only this PC's install.
+struct pr_look {
+    struct forgejo_client *forge;
+    void *context;
+    STATUS enum status (*installed)(void *context, struct pr_installs *out, struct pr_error *err);
+    // A stage's usual seconds in a repo.
+    int64_t (*usual)(void *context, str repo, str stage);
+    // Now, in Unix seconds.
+    int64_t (*now)(void *context);
+    // Every Argo CD app on the home cluster, or why strip-owner can't say.
+    STATUS enum status (*cluster)(void *context, struct cluster_apps *out, struct pr_error *err);
+    // An applier's reports, by its activity source, of applying repo since a moment, oldest first.
+    STATUS enum status (*reports)(void *context, str source, str repo, int64_t since, struct pr_apply_reports *out,
+                                  struct pr_error *err);
+    // at-update's word of an app from every home PC since a moment (0: as far back as is kept),
+    // oldest first.
+    STATUS enum status (*pc_reports)(void *context, str tool, int64_t since, struct pr_pc_reports *out,
+                                     struct pr_error *err);
+};
+
+// Takes one look at a merged PR's delivery d and moves it on: records what has arrived, starts what
+// nobody else will, and says in problem what the session has to hear; times gets the steps that
+// finished. On a failure d is as far as it got, as the Go returns it.
+STATUS enum status pr_advance(const struct pr_look *l, const struct sproto_note *n, struct sproto_delivery *d,
+                              struct buf *problem, struct sproto_timings *times, struct pr_error *err);
+// The work package n's description links, "" for none (appended to out).
+STATUS enum status pr_ticket_of(const struct pr_look *l, const struct sproto_note *n, struct buf *out,
+                                struct pr_error *err);
+// Runs a merged PR's failed release again on the session's word why (AGT-23); ran gets what it
+// started, beside a failure too, and d is followed afresh from now.
+STATUS enum status pr_deliver_rerun(const struct pr_look *l, const struct sproto_note *n, struct sproto_delivery *d,
+                                    str why, struct forgejo_strings *ran, struct pr_error *err);
+// Reads a PR strip-owner isn't following: merged, *out is n filled in as a merged note and *merged
+// is true; else *out is n as it is. out is initialised here.
+STATUS enum status pr_merged_note(const struct pr_look *l, const struct sproto_note *n, struct sproto_note *out,
+                                  bool *merged, struct pr_error *err);
+// Runs an open PR's failed CI again on its head (AHT-154); ran gets what it started.
+STATUS enum status pr_rerun_open(const struct pr_look *l, const struct sproto_note *n, str why,
+                                 struct forgejo_strings *ran, struct pr_error *err);
+// Whether a check is a skipped job of a suite that runs on a push of the default branch only.
+bool pr_main_only(const struct sproto_check *c);
+// How long past its usual time a step may take before the strip shows it late (AGENT-226).
+int64_t pr_late_after(int64_t usual);
 
 #endif

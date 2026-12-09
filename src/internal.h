@@ -155,8 +155,29 @@ enum pr_pattern : uint8_t {
     pr_pattern_error_word,
     pr_pattern_status_check, // a condition naming a status function
     pr_pattern_runner_line,  // the runner a job log's first line names
+    pr_pattern_work_package,
+    pr_pattern_version_tag,
+    pr_pattern_commit_tag,
+    pr_pattern_pseudo_commit,
+    pr_pattern_next_trigger,
+    pr_pattern_module_line,
+    pr_pattern_go_mod_path,
+    pr_pattern_batch_run_page,
+    pr_pattern_batch_named,
+    pr_pattern_answer_line,
+    pr_pattern_upgraded_line,
+    pr_pattern_install_line,
+    pr_pattern_step_line,
     pr_pattern_count,
 };
+
+// Whether the pattern matches s, with groups[0] its whole match and groups[i] group i (empty for a
+// group that didn't take part), as many as count.
+bool pr_match_groups(enum pr_pattern p, str s, str *groups, size_t count);
+// s with every byte a pattern reads as more than itself escaped (Go's regexp.QuoteMeta), appended.
+void pr_pattern_quote(str s, struct buf *out);
+// pr_match_groups for a pattern made at the call; false for one that doesn't compile.
+bool pr_match_text(str pattern, str s, str *groups, size_t count);
 
 // Whether the pattern matches s from at, and where its whole match and group 1 are (len 0 and
 // ptr nullptr for a group that didn't take part); groups may be nullptr.
@@ -482,5 +503,164 @@ STATUS enum status pr_ci_queue_on(struct forgejo_client *c, int64_t now, struct 
 bool pr_semver_valid(str v);
 // -1, 0 or 1; an invalid version is less than any valid one.
 int pr_semver_compare(str v, str w);
+
+// --- What a delivery reads without asking (deliverwords.c) ----------------------------------------
+
+// Go's path.Dir and path.Join (of two), appended.
+void pr_path_dir(str p, struct buf *out);
+void pr_path_join(str a, str b, struct buf *out);
+// Go's strings.EqualFold over ASCII.
+bool pr_equal_fold(str a, str b);
+// workflows.go's unquote (spaces, then quotes, trimmed) and a line's leading spaces.
+str pr_unquote(str s);
+size_t pr_indent(str l);
+// Reads `a` or `[a, 'b']` into out; false for a shape it doesn't read.
+bool pr_flow_list(str s, struct forgejo_strings *out);
+// Whether branch matches one of GitHub's filter globs; *known false for a glob with more than * and **.
+bool pr_matches_any(const struct buf *globs, size_t count, str branch, bool *known);
+// A workflow's on: as each event and its filters (key to values).
+struct pr_filter {
+    struct buf key;
+    struct forgejo_strings values;
+};
+struct pr_event {
+    struct buf name;
+    struct pr_filter *filters;
+    size_t len;
+    size_t cap;
+};
+struct pr_events {
+    struct pr_event *items;
+    size_t len;
+    size_t cap;
+};
+// Reads a workflow's on: in the block and flow shapes GitHub's docs use; false for another.
+bool pr_on_events(str text, struct pr_events *out);
+void pr_events_drop(struct pr_events *e);
+const struct pr_event *pr_event_get(const struct pr_events *e, str name);
+const struct pr_filter *pr_filter_get(const struct pr_event *ev, str key);
+// Whether a workflow's push trigger has a paths filter.
+bool pr_push_path_filtered(str workflow);
+// The name Forgejo gives a workflow's statuses: its top-level name:, else file.
+str pr_workflow_title(str workflow, str file);
+// Whether a push to branch runs the workflow (AGENT-244).
+bool pr_push_runs_on(str workflow, str branch);
+// A workflow's on: block, appended.
+void pr_triggers(str workflow, struct buf *out);
+// Whether a workflow names module itself, not a longer path beginning with it.
+bool pr_names(str workflow, str module);
+// The version a go.mod requires module at, "" for none.
+str pr_required(str gomod, str module);
+// Compares release tags by their numbers (AGT-29); module versions as Go does.
+bool pr_at_least(str have, str want);
+bool pr_go_at_least(str have, str want);
+// A version as a notice names it: a commit by its short form; appended.
+void pr_shown_version(str version, struct buf *out);
+// What a repo's topics say (PIPT-78): its suites, its other topics, and what applies it.
+struct pr_repo_topics {
+    struct forgejo_strings suites;
+    struct forgejo_strings topics;
+    bool nas;
+    struct buf applier;
+};
+void pr_read_topics(const struct buf *topics, size_t count, struct pr_repo_topics *out);
+void pr_repo_topics_drop(struct pr_repo_topics *e);
+bool pr_has_suite(const struct pr_repo_topics *e, str s);
+bool pr_has_topic(const struct pr_repo_topics *e, str s);
+// The release run's job that delivers the repo to the home PCs, "" for none (AHT-231).
+str pr_delivery_job(const struct pr_repo_topics *e);
+// Whether a suite of the repo runs on a push; the suite workflow that releases it on one, "".
+bool pr_pushes(const struct pr_repo_topics *e);
+str pr_publisher(const struct pr_repo_topics *e);
+// A run's page on the home Forgejo, appended.
+void pr_run_page(str repo, int64_t number, struct buf *out);
+// The workflow a run's status belongs to.
+str pr_workflow_of(const struct forgejo_status *s);
+// A run with a failed job, and whether a killed runner left it blocked for good.
+struct pr_failed_run {
+    int64_t number;
+    struct buf url;
+    bool dead;
+};
+struct pr_failed_runs {
+    struct pr_failed_run *items;
+    size_t len;
+    size_t cap;
+};
+void pr_failed_runs_drop(struct pr_failed_runs *l);
+struct pr_failed_run *pr_failed_runs_push(struct pr_failed_runs *l, str repo, int64_t number, bool dead);
+const struct pr_failed_run *pr_failed_run_of(const struct pr_failed_runs *l, int64_t number);
+void pr_failed_runs_sort(struct pr_failed_runs *l);
+// The runs the statuses name with a failed job, by number, appended.
+void pr_failed_runs(str repo, const struct forgejo_status_list *statuses, struct pr_failed_runs *out);
+// Names failed runs by number, each linked to its page; appended.
+void pr_run_links(const struct pr_failed_runs *runs, struct buf *out);
+// The commits that hold sha among those a branch gained after it (newest first), oldest first.
+void pr_holders(const struct forgejo_commit_list *commits, str sha, struct forgejo_strings *out);
+// The run number a run's page names, 0 for none.
+int64_t pr_page_number(str page);
+// anvil's delivery status among a commit's statuses, or nullptr; the batch run it links (0 for
+// none); the landing it names ("a landing"); and the batch as a notice names it (appended).
+const struct forgejo_status *pr_batch_status(const struct forgejo_status_list *statuses);
+int64_t pr_batch_run(const struct forgejo_status *s);
+str pr_landing(const struct forgejo_status *s);
+void pr_batch_link(const struct forgejo_status *s, struct buf *out);
+// What a delivery job's log says of one PC.
+struct pr_pc_word {
+    bool seen;
+    struct buf version;
+    bool up_to_date;
+    bool away;
+    struct buf failed;
+    size_t lines;
+    bool answered;
+    struct buf answer_tag;
+    struct buf refused;
+    struct buf err; // its first "error: " line
+};
+// A delivery job's log read for each of pcs (out has count words, zeroed), for tool, the app repo
+// releases (pr_pc_words_drop them).
+void pr_delivery_words(str log, const struct buf *pcs, size_t count, str tool, str repo, struct pr_pc_word *out);
+void pr_pc_words_drop(struct pr_pc_word *w, size_t count);
+
+// --- Following a delivery (deliver.c, delivered.c, pcs.c) ------------------------------------------
+
+#define PR_WORKFLOW_DIR ".forgejo/workflows/"
+// A copy of a record of type t (by its JSON), into to, which owns nothing yet.
+void pr_record_copy(const struct decl_type *t, const void *from, void *to);
+// Whether e is Forgejo saying a thing isn't there.
+bool pr_not_found(const struct pr_error *e);
+// What repo's topics say, and whether it is on the suites; a repo Forgejo doesn't have is on none.
+STATUS enum status pr_look_suites(const struct pr_look *l, str repo, struct pr_repo_topics *e, bool *listed,
+                                  struct pr_error *err);
+// The statuses on a merge commit, the runs a killed runner left blocked for good marked abandoned.
+STATUS enum status pr_merge_statuses(const struct pr_look *l, str repo, str sha, struct forgejo_status_list *out,
+                                     struct pr_error *err);
+// Every run on sha, newest first, a dispatched one and any the statuses name included, each with its
+// number (releaserun.go).
+STATUS enum status pr_look_commit_runs(const struct pr_look *l, str repo, str sha,
+                                       const struct forgejo_status_list *statuses, struct forgejo_run_list *out,
+                                       struct pr_error *err);
+// Run number from runs where it is listed, else as Forgejo answers; into *out (a copy).
+STATUS enum status pr_run_state(const struct pr_look *l, str repo, int64_t number, const struct forgejo_run_list *runs,
+                                struct forgejo_run *out, struct pr_error *err);
+// For each workflow whose run on the merge commit failed or was cancelled, the run that carries it
+// (delivered.go): held names them all once each has one; going says a run that could is still
+// going; failed gets the failed runs the session hears of.
+STATUS enum status pr_carried(const struct pr_look *l, str repo, str branch, str sha,
+                              const struct forgejo_status_list *statuses, struct buf *held, bool *going,
+                              struct pr_failed_runs *failed, struct pr_error *err);
+// What the runs on the merge commit said they delivered, and the run that said it; appended.
+STATUS enum status pr_main_delivered(const struct pr_look *l, str repo, str sha, struct buf *delivered,
+                                     struct buf *page, struct pr_error *err);
+// The PCs tool's release at tag in repo goes to, sorted, and of them those checked out (pcs.go).
+STATUS enum status pr_look_pcs(const struct pr_look *l, str repo, str tag, str tool, struct forgejo_strings *pcs,
+                               struct forgejo_strings *away, struct pr_error *err);
+// What at-update installs repo's release at tag as, where this PC hasn't installed it; appended.
+void pr_tool_of(const struct pr_look *l, str repo, str tag, struct buf *out);
+// Reads each home PC's word of installing t's release into t's pcs; *done when every PC has it
+// or is checked out; problem gets what the session hears (pcwords.go).
+STATUS enum status pr_on_pcs(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                             bool *done, struct buf *problem, struct pr_error *err);
 
 #endif
