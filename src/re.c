@@ -15,6 +15,10 @@ static const char *const pr_patterns[pr_pattern_count] = {
     [pr_pattern_ansi] = "\\x1b\\[[0-9;?]*[A-Za-z]",
     [pr_pattern_error_word] = ("(?i)\\b(errors?|fail(ed|ure)?|fatal|panic|exception|traceback|denied|refused|"
                                "timed? ?out|not found|cannot|can't|unable)\\b"),
+    // A condition that decides for itself whether a failed need matters (skipped.go).
+    [pr_pattern_status_check] = "\\b(always|success|failure|cancelled)[\\t\\n\\f\\r ]*\\(",
+    // How a log's first line names the runner that took the job (runners.go).
+    [pr_pattern_runner_line] = "Runner ([0-9a-f-]{36}) ",
 };
 
 static pcre2_code *pr_compiled[pr_pattern_count];

@@ -21,3 +21,5 @@ ix/platform
 ix/strip-protocol
 # The caller's pane and the hold's tab option, from the world.
 ix/language
+# A workflow file, read as go-yaml reads one, to say why a job was skipped.
+libyaml
