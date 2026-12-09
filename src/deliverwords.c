@@ -206,7 +206,8 @@ static void pr_event_set(struct pr_events *e, str name) {
     }
     if (e->len == e->cap) {
         size_t cap = e->cap == 0 ? 4 : e->cap * 2;
-        e->items = ALLOC_RESIZE(alloc_heap(), e->items, e->cap, cap);
+        e->items = e->items == nullptr ? ALLOC(alloc_heap(), typeof(*e->items), cap)
+                   : ALLOC_RESIZE(alloc_heap(), e->items, e->cap, cap);
         e->cap = cap;
     }
     e->items[e->len] = (struct pr_event){.name = pr_buf_of(name)};
@@ -233,7 +234,8 @@ static struct pr_filter *pr_filter_at(struct pr_event *ev, str key, bool empty) 
     }
     if (ev->len == ev->cap) {
         size_t cap = ev->cap == 0 ? 4 : ev->cap * 2;
-        ev->filters = ALLOC_RESIZE(alloc_heap(), ev->filters, ev->cap, cap);
+        ev->filters = ev->filters == nullptr ? ALLOC(alloc_heap(), typeof(*ev->filters), cap)
+                      : ALLOC_RESIZE(alloc_heap(), ev->filters, ev->cap, cap);
         ev->cap = cap;
     }
     ev->filters[ev->len] = (struct pr_filter){.key = pr_buf_of(key)};
@@ -274,7 +276,8 @@ static void pr_event_lines(str text, str **lines, size_t *count, size_t *cap) {
         }
         if (*count == *cap) {
             size_t grown = *cap == 0 ? 32 : *cap * 2;
-            *lines = ALLOC_RESIZE(alloc_heap(), *lines, *cap, grown);
+            *lines = *lines == nullptr ? ALLOC(alloc_heap(), typeof(**lines), grown)
+                     : ALLOC_RESIZE(alloc_heap(), *lines, *cap, grown);
             *cap = grown;
         }
         (*lines)[(*count)++] = l;
@@ -707,7 +710,8 @@ void pr_failed_runs_drop(struct pr_failed_runs *l) {
 struct pr_failed_run *pr_failed_runs_push(struct pr_failed_runs *l, str repo, int64_t number, bool dead) {
     if (l->len == l->cap) {
         size_t cap = l->cap == 0 ? 4 : l->cap * 2;
-        l->items = ALLOC_RESIZE(alloc_heap(), l->items, l->cap, cap);
+        l->items = l->items == nullptr ? ALLOC(alloc_heap(), typeof(*l->items), cap)
+                   : ALLOC_RESIZE(alloc_heap(), l->items, l->cap, cap);
         l->cap = cap;
     }
     struct pr_failed_run *r = &l->items[l->len++];
@@ -790,8 +794,10 @@ static int *pr_hold_entry(struct pr_hold_memo *m, str c) {
 static int *pr_hold_add(struct pr_hold_memo *m, str c, int h) {
     if (m->len == m->cap) {
         size_t cap = m->cap == 0 ? 16 : m->cap * 2;
-        m->shas = ALLOC_RESIZE(alloc_heap(), m->shas, m->cap, cap);
-        m->holds = ALLOC_RESIZE(alloc_heap(), m->holds, m->cap, cap);
+        m->shas = m->shas == nullptr ? ALLOC(alloc_heap(), typeof(*m->shas), cap)
+                  : ALLOC_RESIZE(alloc_heap(), m->shas, m->cap, cap);
+        m->holds = m->holds == nullptr ? ALLOC(alloc_heap(), typeof(*m->holds), cap)
+                   : ALLOC_RESIZE(alloc_heap(), m->holds, m->cap, cap);
         m->cap = cap;
     }
     m->shas[m->len] = c;
@@ -1032,7 +1038,8 @@ const struct pr_install *pr_installed_of(const struct pr_installs *l, str repo) 
 static struct pr_install *pr_installs_push(struct pr_installs *l) {
     if (l->len == l->cap) {
         size_t cap = l->cap == 0 ? 8 : l->cap * 2;
-        l->items = ALLOC_RESIZE(alloc_heap(), l->items, l->cap, cap);
+        l->items = l->items == nullptr ? ALLOC(alloc_heap(), typeof(*l->items), cap)
+                   : ALLOC_RESIZE(alloc_heap(), l->items, l->cap, cap);
         l->cap = cap;
     }
     if (l->items == nullptr) {

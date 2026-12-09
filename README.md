@@ -28,7 +28,7 @@ each.
 A PR in a set (pull requests of different repositories that land as one, linked by Forgejo's
 issue dependencies; [MQ-13](https://openproject.home.romaine.life/wp/MQ-13),
 [MQ-27](https://openproject.home.romaine.life/wp/MQ-27)) is read as anvil reads it, through
-forgejo-api's `set`. Its Forgejo status lists the set (the Rust crate only): every member, the
+forgejo-api's `set`. Its Forgejo status lists the set: every member, the
 root first, with its state, whether it is in anvil's line, its head, what it depends on,
 the set's test (`anvil / group`) on that head and what anvil says of it; a
 repository without `anvil-sets` gets its links listed instead. `land::queue_stop` is
@@ -47,45 +47,34 @@ package until shared packages got repositories of their own
 
 ## Using it
 
-The crate `pr` in `rust/`, ported from the Go package one function at a time and compared with
-it ([ATT-134](https://openproject.home.romaine.life/wp/ATT-134), part of the world's move to
-Rust, [ATT-52](https://openproject.home.romaine.life/wp/ATT-52)). One module per Go file, each
-keeping the Go's answers, writes and error wording; Go's standard library comes from the shared
-crates (gostrings, gopath, goos, gotime, goflag, gojson). The Go package went with
-[ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
-v0.1.54 is the last tag with it.
-
-The crate's own pieces of Go's libraries beyond the standard one: x/mod/semver's `IsValid` and
-`Compare` (`gosemver.rs`), and yaml.v3's decode of a workflow file (`goyaml.rs`): libyaml itself
-(libyaml-rs, which go-yaml ports) read into go-yaml's nodes and decoded by go-yaml's own rules.
-
-```toml
-pr = { git = "https://forgejo.romaine.life/ix/pr", tag = "<this repo's newest tag>" }
-```
+**C** (`include/pr.h`, a component of the ix world, [ORD-321](https://openproject.home.romaine.life/wp/ORD-321),
+[ORD-333](https://openproject.home.romaine.life/wp/ORD-333),
+[ORD-334](https://openproject.home.romaine.life/wp/ORD-334)). It replaced the Rust crate, which is in
+this repository's history up to the port; the Go package before it went with
+[ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (v0.1.54 is its last tag). A world
+component builds it in through Ammon, beside ix/base, ix/decl, ix/forgejo-api, ix/cluster and
+ix/strip-protocol. Each Rust module is a C file of the same name, keeping its answers, writes and
+error wording; `pr_error_text(&err)` is the Rust's words.
 
 ## Testing
 
-`cargo test`, against stand-in servers and an in-process strip; nothing reaches Forgejo, the
-cluster or the live strip.
+The C suite (`test/*_test.c`), against stand-in servers and files in a temporary folder; nothing
+reaches Forgejo, the cluster or the live strip.
 
-Where the crate differs from the Go:
+Where the C differs from the Rust:
 
-- A malformed workflow file: go-yaml's scanner, a modified port of libyaml, words some parse
-  errors differently, and refuses a stray tab after the first document that libyaml never
-  reads. No file go-yaml reads is refused here, and skipped.go reads only a workflow file
-  Forgejo made a run from, which Forgejo parsed with go-yaml.
-- Go walks a map in no set order where `newestRuns` keeps each check's newest run, and where
-  skipped.go matches a job to its workflow's: the crate walks them in first-seen and file order.
-  Every caller of `newestRuns` sorts its result.
-- A string cut inside a character (`truncate`) or a log line that isn't UTF-8 in a printed read
-  (status, apply's failed jobs) shows U+FFFD where Go writes the bytes; logs read by
-  `pull-request logs` and the failed checks keep their bytes.
-- A program's combined output (`git fetch`, `nudge pr add`) is its standard output then its
-  standard error, not interleaved as they were written.
-- Linear is reached with netclient set to Go's one attempt and 15 seconds, so a failure to
-  connect is worded as netclient words it.
+- GitHub is not read: a GitHub repository's take-up (`Upstream`), its install and its work
+  package are told as unreadable, and a release named by a commit never carries a take-up.
+- A PC's installed tools are not read from its at-update (`read_installed` fails, saying so):
+  the C pr finds no process or program by name.
+- A malformed `release.toml`, a PC's `machine/state.json` or an at-update list is worded as
+  ix/decl and tomlc17 word it.
+- Text that isn't UTF-8 keeps its bytes where the Rust showed U+FFFD.
+- A workflow file is read by libyaml itself into go-yaml's nodes, as the Rust did: go-yaml's
+  scanner, a modified port of libyaml, words some parse errors differently, and the file
+  skipped.c reads is one Forgejo already parsed with go-yaml.
 
 ## Shipping
 
-A library: the `release-module` topic tags each merge that changes the code, and a user takes
-the crate by that tag.
+A library: the `release-module` topic tags each merge that changes the code, and a world
+component takes it by that tag.

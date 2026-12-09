@@ -20,7 +20,7 @@
 
 // shell-config-profile-home's machine list: each PC, and its forgejoRunner entry as Go's
 // json.RawMessage keeps it (empty where the key never came).
-#define PR_MACHINE(X) X(raw, runner, "forgejoRunner")
+#define PR_MACHINE(X) X(raw, runner, "forgejoRunner", .flags = DECL_DEFAULT)
 DECL_RECORD(pr_machine, PR_MACHINE);
 DECL_DESCRIBE(pr_machine, PR_MACHINE, .null_empty = true);
 #define PR_HOME_STATE_FIELDS(X) X(opt(map(record(pr_machine))), machines, "machines")
@@ -28,7 +28,7 @@ DECL_RECORD(pr_home_state, PR_HOME_STATE_FIELDS);
 DECL_DESCRIBE(pr_home_state, PR_HOME_STATE_FIELDS, .null_empty = true);
 
 // An app's manifest as pcs.go reads it: each app's targets.
-#define PR_APP_TARGETS(X) X(list(string), targets, "targets")
+#define PR_APP_TARGETS(X) X(list(string), targets, "targets", .flags = DECL_DEFAULT)
 DECL_RECORD(pr_app_targets, PR_APP_TARGETS);
 DECL_DESCRIBE(pr_app_targets, PR_APP_TARGETS, .null_empty = true);
 #define PR_MANIFEST(X) X(opt(map(record(pr_app_targets))), apps, "apps")
