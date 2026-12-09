@@ -63,6 +63,88 @@ void pr_now_clock(struct buf *out);
 // A Unix time in the PC's zone as "15:04", appended.
 void pr_clock_hm(int64_t unix_secs, struct buf *out);
 
+// --- More of Go (gotext.c) ------------------------------------------------------------------------
+
+// Go's strconv.Quote, appended.
+void pr_quote(str s, struct buf *out);
+// Go's base64.StdEncoding.DecodeString, appended; false where Go fails.
+bool pr_base64_std(str s, struct buf *out);
+// A moment as nanoseconds since 1970; Go's zero Time is PR_NO_TIME, before every other.
+#define PR_NO_TIME INT64_MIN
+// One of Forgejo's times (times.go's forgejoTime): *ok only for a year after 2000, as a step not
+// yet started or stopped has none, which Forgejo sends as null, nothing or the zero time. What
+// parses is returned whatever *ok says; what doesn't is PR_NO_TIME.
+int64_t pr_forgejo_time(str s, bool *ok);
+// Go's time.Now(), to the millisecond.
+int64_t pr_now_ns(void);
+// A span of nanoseconds to the second, as "2m54s" (negative is 0s), appended.
+void pr_took(int64_t d, struct buf *out);
+// A moment as a wall clock in the PC's zone, "3:04:05 PM", appended.
+void pr_wall_clock(int64_t at, struct buf *out);
+
+// Go's text/tabwriter as pr sets it up (minwidth 0, tabwidth 0, padding 2, spaces): text is
+// gathered, then written aligned on a flush.
+struct pr_table {
+    struct buf text;
+};
+void pr_table_init(struct pr_table *t);
+[[gnu::format(printf, 2, 3)]] void pr_table_say(struct pr_table *t, const char *format, ...);
+// Writes what was gathered to w, aligned, and empties it.
+void pr_table_flush(struct pr_table *t, struct pr_out w);
+void pr_table_drop(struct pr_table *t);
+
+// --- A workflow file (goyaml.c): go-yaml's Unmarshal into skipped.go's types -------------------------
+
+// go-yaml's node kinds.
+enum pr_yaml_kind : uint8_t {
+    pr_yaml_zero,
+    pr_yaml_document,
+    pr_yaml_sequence,
+    pr_yaml_mapping,
+    pr_yaml_scalar,
+    pr_yaml_alias,
+};
+// No node: what a job's missing `if` or `needs` is.
+#define PR_YAML_NONE SIZE_MAX
+// A yaml.Node as skipped.go reads one, in the doc's nodes: its kind, value and items (their ids).
+struct pr_yaml_node {
+    enum pr_yaml_kind kind;
+    uint32_t style;
+    struct buf tag;
+    struct buf value;
+    int64_t line;
+    size_t *content;
+    size_t content_len;
+    size_t content_cap;
+    size_t alias; // an alias's anchored node
+};
+// One job of a workflow (skipped.go's workflowJob), by its key; if_node and needs are node ids.
+struct pr_workflow_job {
+    struct buf key;
+    struct buf name;
+    size_t if_node;
+    size_t needs;
+    struct buf uses;
+};
+// A workflow (skipped.go's workflowDoc): its jobs in the file's order, and every node read.
+struct pr_workflow {
+    struct pr_yaml_node *nodes;
+    size_t node_count;
+    size_t node_cap;
+    bool has_jobs;
+    struct pr_workflow_job *jobs;
+    size_t job_count;
+    size_t job_cap;
+};
+// go-yaml's yaml.Unmarshal(data, &doc) into *doc; false with Go's error appended to err (the doc
+// may hold what was read before it). pr_workflow_drop it either way.
+bool pr_workflow_read(str data, struct pr_workflow *doc, struct buf *err);
+void pr_workflow_drop(struct pr_workflow *w);
+// Node id of the doc, an empty node for PR_YAML_NONE.
+const struct pr_yaml_node *pr_workflow_node(const struct pr_workflow *w, size_t id);
+// The job keyed key, or nullptr.
+const struct pr_workflow_job *pr_workflow_job(const struct pr_workflow *w, str key);
+
 // --- Patterns (re.c): the few read the Go's way, each compiled once -------------------------------
 
 enum pr_pattern : uint8_t {
@@ -71,6 +153,8 @@ enum pr_pattern : uint8_t {
     pr_pattern_log_stamp, // a job log line's timestamp
     pr_pattern_ansi,      // a terminal escape
     pr_pattern_error_word,
+    pr_pattern_status_check, // a condition naming a status function
+    pr_pattern_runner_line,  // the runner a job log's first line names
     pr_pattern_count,
 };
 
@@ -236,7 +320,7 @@ void pr_error_lines(const struct forgejo_strings *lines, struct forgejo_strings 
 bool pr_job_url(str url, int64_t *run, int64_t *job);
 const struct forgejo_job *pr_job_at(const struct forgejo_job_list *jobs, int64_t index);
 void pr_called_jobs(const struct forgejo_job *j, struct forgejo_strings *out);
-void pr_plain_needs(const struct forgejo_job *j, struct forgejo_strings *out);
+void pr_plain_needs(const struct buf *needs, size_t count, struct forgejo_strings *out);
 void pr_no_log_reason(const struct forgejo_job *j, str err, struct buf *out);
 STATUS enum status pr_run_jobs(struct forgejo_client *c, str repo, int64_t index, struct forgejo_job_list *out,
                                struct pr_error *err);
@@ -275,5 +359,128 @@ STATUS enum status pr_verdict(const struct pr_error *stopped, const struct pr_ci
 
 STATUS enum status pr_default_branch(struct forgejo_client *c, str repo, struct buf *out, struct pr_error *err);
 STATUS enum status pr_hand_on(struct forgejo_client *c, const struct pr_ref *r, struct pr_error *err);
+
+// --- pull-request logs (logs.c) -------------------------------------------------------------------
+
+// Jobs picked from a list, pointing into it.
+struct pr_jobs {
+    const struct forgejo_job **items;
+    size_t len;
+    size_t cap;
+};
+void pr_jobs_push(struct pr_jobs *l, const struct forgejo_job *j);
+void pr_jobs_drop(struct pr_jobs *l);
+// Run numbers.
+struct pr_runs {
+    int64_t *items;
+    size_t len;
+    size_t cap;
+};
+void pr_runs_push(struct pr_runs *l, int64_t n);
+bool pr_runs_has(const struct pr_runs *l, int64_t n);
+void pr_runs_drop(struct pr_runs *l);
+// picked and the jobs their reusable-workflow calls ran, each once, appended to out.
+void pr_with_called(const struct pr_jobs *picked, const struct forgejo_job_list *all, struct pr_jobs *out);
+// A run or job page of the home Forgejo: its repo (in s), run and job (-1 for none).
+bool pr_run_url(str s, str *repo, int64_t *run, int64_t *job);
+// The run numbers t covers: a pull request's are those its head's checks name, in order.
+STATUS enum status pr_target_runs(struct forgejo_client *c, const struct pr_log_target *t, struct pr_runs *out,
+                                  struct pr_error *err);
+// Every job of runs, appended to out.
+STATUS enum status pr_list_jobs(struct forgejo_client *c, str repo, const struct pr_runs *runs,
+                                struct forgejo_job_list *out, struct pr_error *err);
+// The jobs the target or opt names, else the running and failed ones, else all.
+STATUS enum status pr_named(const struct forgejo_job_list *jobs, const struct pr_log_target *t,
+                            const struct pr_log_options *opt, struct pr_jobs *out, struct pr_error *err);
+// pr_named with the jobs a named call ran, unless one step is asked for.
+STATUS enum status pr_chosen(const struct forgejo_job_list *jobs, const struct pr_log_target *t,
+                             const struct pr_log_options *opt, struct pr_jobs *out, struct pr_error *err);
+// Whether a follow is done: no picked job still to run, a blocked one counting as done once a job
+// of the run failed or was cancelled.
+bool pr_settled(const struct pr_jobs *picked, const struct forgejo_job_list *all);
+// pr_not_green naming the picked jobs that didn't pass.
+STATUS enum status pr_follow_verdict(const struct pr_jobs *picked, struct pr_error *err);
+STATUS enum status pr_logs_on(struct forgejo_client *c, const struct pr_log_target *t,
+                              const struct pr_log_options *opt, struct pr_out w, struct pr_error *err);
+
+// --- Why a job was skipped (skipped.c) ------------------------------------------------------------
+
+// The repo whose shared suites a repo on them runs (PIPT-12).
+#define PR_SUITES_REPO "romaine-life/pipeline-templates"
+struct pr_skip_run;
+struct pr_skip_file;
+// Reads skipped jobs' reasons, keeping the runs and workflow files it read.
+struct pr_skip_reader {
+    struct forgejo_client *c;
+    struct pr_skip_run *runs;
+    size_t run_count;
+    size_t run_cap;
+    struct pr_skip_file *files;
+    size_t file_count;
+    size_t file_cap;
+};
+void pr_skip_reader_init(struct pr_skip_reader *r, struct forgejo_client *c);
+void pr_skip_reader_drop(struct pr_skip_reader *r);
+// Why j, of all, was skipped, as a line, appended; a failure to tell is said in the line.
+void pr_skip_reason(struct pr_skip_reader *r, str repo, const struct forgejo_job *j,
+                    const struct forgejo_job_list *all, struct buf *out);
+// A job's `if` as shown, its ${{ }} taken off and spaces run together, appended.
+void pr_condition(str raw, struct buf *out);
+// A node read as a string or a list of strings, appended.
+void pr_str_list(const struct pr_workflow *doc, size_t node, struct forgejo_strings *out);
+// The workflow job a listed job's name is, or nullptr.
+const struct pr_workflow_job *pr_find_job(const struct pr_workflow *doc, str listed);
+
+// --- Where a run's time went (times.c) ------------------------------------------------------------
+
+// A job with its steps and when it was ready to run, started and stopped (PR_NO_TIME for unknown).
+struct pr_timed_job {
+    struct forgejo_job job;
+    int64_t ready;
+    int64_t started;
+    int64_t stopped;
+};
+// When j's first step started and its last stopped.
+void pr_job_span(const struct forgejo_job *j, int64_t *started, int64_t *stopped);
+// Whether a job named name is what a need names: the job, or one of a matrix job's.
+bool pr_needed_by(str name, str need);
+// When jobs[i] could run: its run's creation, or the last of its needs to stop.
+int64_t pr_ready_at(const struct pr_timed_job *jobs, size_t count, size_t i, int64_t created, size_t depth);
+// A job's name cut to 48 characters, appended.
+void pr_shown_name(str name, struct buf *out);
+// Whether a run, job or step of this status is still to end.
+bool pr_unfinished(str status);
+// pr_took with " so far", appended.
+void pr_so_far(int64_t d, struct buf *out);
+// listed's jobs (moved out of it; it is emptied) with their spans, each with a task read whole
+// where wanted says (nullptr: every one); pr_timed_jobs_drop them.
+STATUS enum status pr_timed_jobs(struct forgejo_client *c, str repo, struct forgejo_job_list *listed,
+                                 bool (*wanted)(void *context, const struct forgejo_job *j), void *context,
+                                 struct pr_timed_job **out, size_t *count, struct pr_error *err);
+void pr_timed_jobs_drop(struct pr_timed_job *jobs, size_t count);
+STATUS enum status pr_times_on(struct forgejo_client *c, const struct pr_log_target *t, str job, int64_t now,
+                               struct pr_out w, struct pr_error *err);
+
+// --- Rerun (rerun.c), runners (runners.c), the queue (ciqueue.c) ----------------------------------
+
+// Whether a job's need is the job called name, under a reusable workflow's namespace or not.
+bool pr_is_need(str need, str name);
+// The failed jobs no other failed job is needed by, appended.
+void pr_first_failures(const struct forgejo_job_list *jobs, struct pr_jobs *out);
+// The jobs that need j, directly or through another, appended.
+void pr_dependents(const struct forgejo_job_list *jobs, const struct forgejo_job *j, struct forgejo_strings *out);
+// The web page of j's run.
+str pr_run_link(const struct forgejo_job *j);
+STATUS enum status pr_rerun_on(struct forgejo_client *c, const struct pr_log_target *t, str job, struct pr_out w,
+                               struct pr_error *err);
+STATUS enum status pr_runners_on(struct forgejo_client *c, const struct pr_log_target *t, str job, struct pr_out w,
+                                 struct pr_error *err);
+STATUS enum status pr_ci_queue_on(struct forgejo_client *c, int64_t now, struct pr_out w, struct pr_error *err);
+
+// --- golang.org/x/mod/semver (gosemver.c) ---------------------------------------------------------
+
+bool pr_semver_valid(str v);
+// -1, 0 or 1; an invalid version is less than any valid one.
+int pr_semver_compare(str v, str w);
 
 #endif

@@ -260,4 +260,41 @@ STATUS enum status pr_read_runners(struct forgejo_client *c, struct pr_ci_runner
 // The owner/name a job's page is under, appended; nothing where Go's url.Parse fails.
 void pr_job_repo(str page, struct buf *out);
 
+// --- A PR's runs: logs, times, rerun, runners, the queue (logs.go and the rest) ---------------------
+
+// What pull-request logs and its kin read: a pull request's runs, or one run or job by its page.
+struct pr_log_target {
+    struct pr_ref pr;
+    struct buf repo;
+    int64_t run; // 0 for a pull request's
+    int64_t job; // the job's place in its run, -1 for none
+};
+void pr_log_target_drop(struct pr_log_target *t);
+// Reads a run or job URL or a pull request from the front of args (*used is how many it took). A
+// bare owner/repo is on the home Forgejo; one on GitHub is refused. t is initialised here.
+STATUS enum status pr_parse_log_target(const str *args, size_t count, struct pr_log_target *t, size_t *used,
+                                       struct pr_error *err);
+// pull-request logs' switches; step is -1 for a job's whole log.
+struct pr_log_options {
+    str job;
+    int64_t step;
+    // One run of each job, 1 being its first; 0 is its latest.
+    int64_t attempt;
+    bool follow;
+    uint64_t timeout_ms;
+};
+// Prints the target's jobs' logs, or with follow, prints them as they grow until the jobs end.
+STATUS enum status pr_logs(const struct pr_log_target *t, const struct pr_log_options *opt, struct pr_out w,
+                           struct pr_error *err);
+// How often a follow asks for more (2 s); settable so tests needn't wait.
+void pr_set_follow_every_ms(uint64_t ms);
+// Prints where the target's runs spent their time; job, when given, narrows each run to it.
+STATUS enum status pr_times(const struct pr_log_target *t, str job, struct pr_out w, struct pr_error *err);
+// Reruns the job the target or job names, or else each failed job no failed job comes before.
+STATUS enum status pr_rerun(const struct pr_log_target *t, str job, struct pr_out w, struct pr_error *err);
+// Prints why the target's waiting jobs wait, or with t nullptr, every runner and what it does.
+STATUS enum status pr_runners(const struct pr_log_target *t, str job, struct pr_out w, struct pr_error *err);
+// Prints the jobs waiting for a runner on the home Forgejo, whose and how long each has waited.
+STATUS enum status pr_ci_queue(struct pr_out w, struct pr_error *err);
+
 #endif
