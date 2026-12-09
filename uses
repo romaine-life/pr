@@ -1,0 +1,23 @@
+# What pr builds against (pipeline-templates suites/c/uses.mjs): a world component as
+# <owner/repo>, an outside library by its name on the world's list (ix/ix release/outside.pin).
+ix/base
+# The strip's records and the stand-in server's answers, read and written as JSON.
+ix/decl
+# The work package a PR's description links, checked against OpenProject.
+ix/auth-client
+ix/netclient
+# Pull requests, their CI and anvil's line on Forgejo.
+ix/forgejo-api
+# A ready PR's local branch: fetched and counted with libgit2.
+ix/libgit2-world
+libgit2
+# The log lines when no logger is set, and strip-owner's logger when one is.
+ix/logline
+# The few patterns read the Go's way: check names, log lines.
+ix/pcre2-world
+pcre2
+ix/platform
+# The strip's state, written through strip-owner.
+ix/strip-protocol
+# The caller's pane and the hold's tab option, from the world.
+ix/language
