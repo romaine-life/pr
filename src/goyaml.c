@@ -340,7 +340,7 @@ static bool pr_resolve(str tag, str value, struct buf *out) {
             hint = 'S';
         } else if (c >= '0' && c <= '9') {
             hint = 'D';
-        } else if (memchr("yYnNtTfFoO~", c, 11) != nullptr) {
+        } else if (pr_contains(STR("yYnNtTfFoO~"), (str){.ptr = &value.ptr[0], .len = 1})) {
             hint = 'M';
         } else if (c == '.') {
             hint = '.';
@@ -356,12 +356,12 @@ static bool pr_resolve(str tag, str value, struct buf *out) {
         } else if (pr_one_of(value, nulls, sizeof nulls / sizeof nulls[0])) {
             answer = STR(PR_NULL_TAG);
             null = true;
-        } else if (pr_one_of(value, floats, sizeof floats / sizeof floats[0])) {
+        } else if (pr_one_of(value, floats, sizeof floats / sizeof floats[0]) ||
+                   (hint == '.' && pr_go_float(value))) {
+            // Go looks "<<" up between the two, which neither can be.
             answer = STR(PR_FLOAT_TAG);
         } else if (str_eq(value, STR("<<"))) {
             answer = STR(PR_MERGE_TAG);
-        } else if (hint == '.' && pr_go_float(value)) {
-            answer = STR(PR_FLOAT_TAG);
         } else if (hint == 'D' || hint == 'S') {
             struct buf plain;
             buf_init(&plain, alloc_heap());
@@ -905,7 +905,7 @@ static bool pr_jobs_map(struct pr_decoder *d, size_t id, struct pr_out_value out
             pr_buf_set(&e.key, buf_str(&k));
             struct pr_workflow_job *slot = pr_job_of(out.doc, buf_str(&k));
             if (slot == nullptr) {
-                if (out.doc->job_count == out.doc->job_cap) {
+                if (out.doc->jobs == nullptr || out.doc->job_count == out.doc->job_cap) {
                     size_t cap = out.doc->job_cap == 0 ? 8 : out.doc->job_cap * 2;
                     out.doc->jobs = out.doc->jobs == nullptr
                                         ? ALLOC(alloc_heap(), struct pr_workflow_job, cap)
