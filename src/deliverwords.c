@@ -386,15 +386,6 @@ bool pr_on_events(str text, struct pr_events *out) {
     return read;
 }
 
-// text without its carriage returns, appended.
-static void pr_no_cr(str text, struct buf *out) {
-    for (size_t i = 0; i < text.len; i++) {
-        if (text.ptr[i] != '\r') {
-            buf_put_byte(out, text.ptr[i]);
-        }
-    }
-}
-
 bool pr_push_path_filtered(str workflow) {
     struct pr_events events = {0};
     bool filtered = false;

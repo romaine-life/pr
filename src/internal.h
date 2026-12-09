@@ -663,4 +663,67 @@ void pr_tool_of(const struct pr_look *l, str repo, str tag, struct buf *out);
 STATUS enum status pr_on_pcs(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
                              bool *done, struct buf *problem, struct pr_error *err);
 
+// --- A delivery's steps, across deliver*.c (deliver.go) --------------------------------------------
+
+// Workflows strip-owner starts.
+#define PR_RELEASE_WORKFLOW "release.yml"
+#define PR_BUMP_WORKFLOW "dispatch.yml"
+// A target's needs as its module and the version it needs ("" for none).
+void pr_needs_split(str needs, str *module, str *version);
+// A problem with t's facts for Claude under it, appended.
+void pr_with_facts(str problem, const struct sproto_target *t, struct buf *out);
+// A notice of a run strip-owner started for t that ended some way it can't carry on from; how says
+// what happened. out is initialised here.
+void pr_own_run(const struct sproto_note *n, const struct sproto_target *t, str how, struct sproto_notice *out);
+// A notice that strip-owner couldn't start repo's workflow, appended.
+void pr_couldnt_start(const struct sproto_note *n, str repo, str workflow, const struct pr_error *e, struct buf *out);
+// The command a session runs to have strip-owner rerun n's release (AHT-139), appended.
+void pr_rerun_command(const struct sproto_note *n, struct buf *out);
+// s without its carriage returns, appended.
+void pr_no_cr(str s, struct buf *out);
+// The oldest release whose commit holds sha, nullptr for none.
+STATUS enum status pr_holding(const struct pr_look *l, str repo, str sha, int64_t merged,
+                              const struct forgejo_release_list *releases, const struct forgejo_release **found,
+                              struct pr_error *err);
+// Whether the go.mod in mod_path at ref requires module at version or newer.
+STATUS enum status pr_carries(const struct pr_look *l, str repo, str ref, str mod_path, str module, str version,
+                              bool *out, struct pr_error *err);
+// Whether Forgejo's copy of a GitHub module taken up by commit holds it; missing gets the repo it
+// lacks.
+STATUS enum status pr_copied(const struct pr_look *l, str module, str version, bool *copied, struct buf *missing,
+                             struct pr_error *err);
+// Whether a repo's release workflow only runs when started (AGT-30).
+STATUS enum status pr_hand_run(const struct pr_look *l, str repo, str branch, bool *out, struct pr_error *err);
+// The workflow a push to branch runs that can also be started (appended), and whether a push runs any.
+STATUS enum status pr_push_workflow(const struct pr_look *l, str repo, str branch, struct buf *workflow, bool *pushes,
+                                    struct pr_error *err);
+// Follows a workflow strip-owner started for t; problem gets what the session hears.
+STATUS enum status pr_started(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                              str branch, str module, str version, int64_t now, struct buf *problem,
+                              struct pr_error *err);
+// Settles a target whose main carries the module; unreleased is the take-up run strip-owner started.
+STATUS enum status pr_took_up(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                              str branch, str unreleased, int64_t now, struct buf *problem, struct pr_error *err);
+// What a target on the suites hears while its main doesn't carry the module.
+STATUS enum status pr_bump_refused(const struct pr_look *l, const struct sproto_note *n,
+                                   const struct sproto_target *t, str branch, str module, str version,
+                                   struct buf *problem, struct pr_error *err);
+// Says t, a repo on the suites listed to take a module up, is no target (SO-8).
+STATUS enum status pr_no_take_up(const struct pr_look *l, const struct sproto_note *n,
+                                 const struct sproto_target *targets, size_t count, const struct sproto_target *t,
+                                 bool *out, struct pr_error *err);
+// Settles a release run strip-owner started that passed (AGT-20).
+STATUS enum status pr_passed(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                             str run_url, struct pr_error *err);
+// The repos that take t's release up, into more's targets.
+STATUS enum status pr_downstream(const struct pr_look *l, const struct sproto_target *t,
+                                 const struct sproto_target *have, size_t count, int64_t now,
+                                 struct sproto_delivery *more, struct pr_error *err);
+// Looks at what the home cluster runs from t's repo (AGENT-234).
+STATUS enum status pr_deployed(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                               struct buf *problem, struct pr_error *err);
+// Looks at what t's repo's applier runs of it (AHT-177).
+STATUS enum status pr_on_applier(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
+                                 struct buf *problem, struct pr_error *err);
+
 #endif
