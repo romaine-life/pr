@@ -227,7 +227,7 @@ TEST(a_checked_out_pc_is_named) {
 // at-update v0.1.87's answer, cut to two apps.
 TEST(reads_at_update_list) {
     str text = STR("[at-claude]\n"
-                   "repo = \"ordos/at-claude\"\n"
+                   "repo = \"ix/at-claude\"\n"
                    "tag = \"v0.1.420\"\n"
                    "kind = \"program\"\n"
                    "entry = \"at-claude.exe\"\n"
@@ -245,7 +245,7 @@ TEST(reads_at_update_list) {
     struct pr_error err;
     CHECK_EQ(pr_parse_list(text, &got, &err), status_ok);
     EXPECT_EQ(got.len, 2U);
-    const struct pr_install *a = pr_installed_of(&got, STR("ordos/at-claude"));
+    const struct pr_install *a = pr_installed_of(&got, STR("ix/at-claude"));
     CHECK(a != nullptr);
     EXPECT_STR_EQ(buf_str(&a->tool), STR("at-claude"));
     EXPECT_STR_EQ(buf_str(&a->tag), STR("v0.1.420"));
