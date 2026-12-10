@@ -55,6 +55,17 @@ struct pr_out pr_out_stderr(void);
 struct pr_out pr_out_buf(struct buf *b);
 [[gnu::format(printf, 2, 3)]] void pr_say(struct pr_out o, const char *format, ...);
 
+// Go's text/tabwriter as pr and work-item-management set it up (minwidth 0, tabwidth 0, padding 2,
+// spaces): text is gathered, then written aligned on a flush.
+struct pr_table {
+    struct buf text;
+};
+void pr_table_init(struct pr_table *t);
+[[gnu::format(printf, 2, 3)]] void pr_table_say(struct pr_table *t, const char *format, ...);
+// Writes what was gathered to w, aligned, and empties it.
+void pr_table_flush(struct pr_table *t, struct pr_out w);
+void pr_table_drop(struct pr_table *t);
+
 // --- A pull request -----------------------------------------------------------------------------
 
 // A pull request on the home Forgejo: its repo ("owner/name") and number.
@@ -297,6 +308,9 @@ STATUS enum status pr_rerun(const struct pr_log_target *t, str job, struct pr_ou
 STATUS enum status pr_runners(const struct pr_log_target *t, str job, struct pr_out w, struct pr_error *err);
 // Prints the jobs waiting for a runner on the home Forgejo, whose and how long each has waited.
 STATUS enum status pr_ci_queue(struct pr_out w, struct pr_error *err);
+// How long each stage took in the repo's merged pull requests among its last 20 closed ones, appended
+// to out: what strip-owner reckons a waiting PR's stages from.
+STATUS enum status pr_recent_timings(str repo, struct sproto_timings *out, struct pr_error *err);
 
 // --- Following a merged PR to delivered (deliver.go, AHT-69) ----------------------------------------
 

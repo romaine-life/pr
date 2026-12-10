@@ -82,17 +82,6 @@ void pr_took(int64_t d, struct buf *out);
 // A moment as a wall clock in the PC's zone, "3:04:05 PM", appended.
 void pr_wall_clock(int64_t at, struct buf *out);
 
-// Go's text/tabwriter as pr sets it up (minwidth 0, tabwidth 0, padding 2, spaces): text is
-// gathered, then written aligned on a flush.
-struct pr_table {
-    struct buf text;
-};
-void pr_table_init(struct pr_table *t);
-[[gnu::format(printf, 2, 3)]] void pr_table_say(struct pr_table *t, const char *format, ...);
-// Writes what was gathered to w, aligned, and empties it.
-void pr_table_flush(struct pr_table *t, struct pr_out w);
-void pr_table_drop(struct pr_table *t);
-
 // --- A workflow file (goyaml.c): go-yaml's Unmarshal into skipped.go's types -------------------------
 
 // go-yaml's node kinds.
@@ -199,7 +188,6 @@ STATUS enum status pr_lookup_run(struct forgejo_client *c, str repo, int64_t num
                                  struct pr_error *err);
 
 // --- The caller's world (world.c) and the hold (hold.c) ------------------------------------------
-
 
 // The world the caller runs in, into *mine (lang_mine_drop); failed outside every world.
 STATUS enum status pr_world_connect(struct lang_mine *mine);
@@ -332,7 +320,6 @@ void pr_read_stages(struct forgejo_client *c, str repo, const struct forgejo_pr 
                     const struct forgejo_status_list *statuses, struct sproto_note *st);
 void pr_merge_stages(struct forgejo_client *c, str repo, str merge, int64_t merged, struct sproto_note *st);
 void pr_release_run(str repo, const struct forgejo_status_list *statuses, struct buf *out);
-STATUS enum status pr_recent_timings(str repo, struct sproto_timings *out, struct pr_error *err);
 
 // --- Failures' log lines (logs.c) -----------------------------------------------------------------
 
