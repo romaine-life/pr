@@ -35,13 +35,13 @@ void pr_hold(str label, struct pr_release *out) {
     struct error err;
     if (pane.len == 0 || sproto_hold(buf_str(&session), label, &out->release, &err) != status_ok) {
         buf_drop(&pane);
-        lang_mine_drop(&mine);
+        pr_world_let_go(&mine);
         buf_drop(&session);
         return;
     }
     pr_world_set_tab_option(&mine, STR(PR_HOLD_OPTION), label);
     buf_drop(&pane);
-    lang_mine_drop(&mine);
+    pr_world_let_go(&mine);
     buf_drop(&session);
     out->held = true;
     atomic_store(&pr_held, &out->release);
@@ -68,7 +68,7 @@ void pr_show_hold(str label) {
     struct lang_mine mine;
     if (session.len > 0 && pr_world_connect(&mine) == status_ok) {
         pr_world_set_tab_option(&mine, STR(PR_HOLD_OPTION), label);
-        lang_mine_drop(&mine);
+        pr_world_let_go(&mine);
     }
     buf_drop(&session);
 }
