@@ -39,9 +39,10 @@ DECL_DESCRIBE(pr_manifest, PR_MANIFEST, .null_empty = true);
 DECL_RECORD(pr_apps_only, PR_APPS_ONLY);
 DECL_DESCRIBE(pr_apps_only, PR_APPS_ONLY, .null_empty = true);
 
-// The manifest files at-update reads, in its order: at-app.toml, else at-app.json for a release
-// that has only that (AU-12, SO-15).
-static const char *const pr_manifest_files[] = {"at-app.toml", "at-app.json"};
+// The manifest files an app's installer reads, in its order (pipeline-templates suites/input-patterns.mjs
+// appManifests): package.toml, else at-app.toml from before at-update became package-tool (SES-633,
+// ORD-952), else at-app.json for a release that has only that (AU-12, SO-15).
+static const char *const pr_manifest_files[] = {"package.toml", "at-app.toml", "at-app.json"};
 
 // repo's manifest at tag into data, and *file the one it is; *file nullptr where it has neither.
 // A failure names the file it was reading.
@@ -65,8 +66,8 @@ STATUS static enum status pr_manifest_at(const struct pr_look *l, str repo, str 
     return status_ok;
 }
 
-// A manifest file's text read into a record of type t, as at-update reads it: at-app.toml's tables
-// as the at-app crate parses them, at-app.json as written; either without a byte order mark. why
+// A manifest file's text read into a record of type t, as at-update reads it: a .toml one's tables as
+// the at-app crate parses them, at-app.json as written; either without a byte order mark. why
 // gets the failure.
 static bool pr_manifest_read(const char *file, str data, const struct decl_type *t, void *value, struct buf *why) {
     str rest;
@@ -480,7 +481,7 @@ static void pr_install_failed(const struct sproto_note *n, const struct sproto_t
         sproto_notice_claude(&x, STR("rerun"), buf_str(&v));
         buf_drop(&cmd);
     }
-    sproto_notice_claude(&x, STR("fix"), STR("a new PR, for a fault in the release, such as its at-app.toml"));
+    sproto_notice_claude(&x, STR("fix"), STR("a new PR, for a fault in the release, such as its manifest"));
     sproto_notice_write(&x, out);
     sproto_notice_drop(&x);
     buf_drop(&again);

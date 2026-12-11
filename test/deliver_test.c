@@ -1,5 +1,5 @@
 // Following a delivery (chunk 2b): which home PCs a release goes to, read from the app's manifest at
-// its tag (at-app.toml, else at-app.json, SO-15), at-update's list, the words a delivery is read
+// its tag (package.toml, else at-app.toml, else at-app.json; SO-15, ORD-952), at-update's list, the words a delivery is read
 // with, and one look at a delivery against a stand-in Forgejo.
 #include "../src/internal.h"
 
@@ -96,6 +96,14 @@ static void site_file(struct site *s, str repo, str path, str body) {
 #define RUNNER_JSON                                                                                                \
     "{\"schema\":1,\"apps\":{\"forgejo-runner\":{\"entry\":\"forgejo-runner.exe\",\"targets\":[\"treadmill\"]}}}"
 
+// The same app's package.toml, the manifest's name once at-update is package-tool (ORD-952).
+#define RUNNER_PACKAGE                                                                                             \
+    "schema = 1\n"                                                                                                 \
+    "\n"                                                                                                           \
+    "[apps.forgejo-runner]\n"                                                                                      \
+    "entry = \"forgejo-runner.exe\"\n"                                                                             \
+    "targets = [\"nelsonlaptop\"]\n"
+
 #define RUNNER "nelsong6/forgejo-runner"
 #define TAG "v13.2.1.13"
 
@@ -164,8 +172,16 @@ TEST(forgejo_runner_goes_to_its_toml_targets) {
     files_stop(&f);
 }
 
-TEST(toml_first_then_json_then_none) {
-    // at-app.toml wins where a tag has both.
+TEST(package_toml_first_then_at_app_toml_then_json_then_none) {
+    // package.toml wins over the older names, as in pipeline-templates' appManifests.
+    struct files all = {0};
+    site_file(&all.site, STR(RUNNER), STR("package.toml"), STR(RUNNER_PACKAGE));
+    site_file(&all.site, STR(RUNNER), STR("at-app.toml"), STR(RUNNER_TOML));
+    site_file(&all.site, STR(RUNNER), STR("at-app.json"), STR(RUNNER_JSON));
+    files_start(&all);
+    expect_pcs(&all, STR(RUNNER), STR(TAG), STR("forgejo-runner"), "nelsonlaptop");
+    files_stop(&all);
+    // at-app.toml wins where a tag has it and at-app.json.
     struct files both = {0};
     site_file(&both.site, STR(RUNNER), STR("at-app.toml"), STR(RUNNER_TOML));
     site_file(&both.site, STR(RUNNER), STR("at-app.json"), STR(RUNNER_JSON));
@@ -199,8 +215,10 @@ TEST(an_unreadable_toml_is_every_pc) {
 TEST(tool_of_reads_toml_with_its_only_app) {
     struct files f = {0};
     site_file(&f.site, STR("o/repo"), STR("at-app.toml"), STR("schema = 1\n[apps.other]\nentry = 'other.exe'\n"));
+    site_file(&f.site, STR("o/pkg"), STR("package.toml"), STR("schema = 1\n[apps.named]\nentry = 'named.exe'\n"));
     files_start(&f);
     expect_tool(&f, STR("o/repo"), STR("v1"), "other");
+    expect_tool(&f, STR("o/pkg"), STR("v1"), "named");
     // A repo with no manifest is installed as its name.
     expect_tool(&f, STR("o/plain"), STR("v1"), "plain");
     files_stop(&f);
