@@ -570,6 +570,97 @@ TEST(an_app_off_the_home_cluster_just_waits) {
     cluster_app_drop(&x.app);
 }
 
+// ---- Refreshing only forward (kb argo-refresh-by-delivery-chain, forward only)
+
+// One look at web, running o/app:v1.2.0, for o/app's release v1.3.0, against a Forgejo whose main
+// has gained since the change only the commit message pin says ("" for none): what it waits for
+// (wait), the problem, and how many refreshes it asked.
+static int forward_look(const char *pin, struct buf *wait, struct buf *problem) {
+    struct site site = {0};
+    site_set(&site, STR("/repos/o/app"), STR("{\"default_branch\":\"main\"}"));
+    if (pin[0] == 0) {
+        site_set(&site, STR("/repos/o/app/commits"), STR("[]"));
+    } else {
+        site_set(&site, STR("/repos/o/app/commits"), STR("[{\"sha\":\"p1\",\"parents\":[]}]"));
+        struct buf commit;
+        buf_init(&commit, alloc_heap());
+        buf_format(&commit,
+                   "{\"sha\":\"p1\",\"html_url\":\"\",\"commit\":{\"message\":\"%s\\n\\nPublished image.\","
+                   "\"committer\":{\"date\":\"2026-12-11T10:00:00Z\"}}}",
+                   pin);
+        site_set(&site, STR("/repos/o/app/git/commits/p1"), buf_str(&commit));
+        buf_drop(&commit);
+    }
+    struct server *srv = server_start(serve_site, &site);
+    struct argo_stand_in x;
+    stand_in_init(&x);
+    x.app.images.some = true;
+    *DECL_PUSH(x.app.images.value, alloc_heap()) = pr_buf_of(STR(FORGEJO_HOST "/o/app:v1.2.0"));
+    struct pr_look l = {.forge = client_of(srv), .context = &x, .usual = usual_none, .cluster = stand_in_apps,
+                        .refresh = stand_in_refresh, .events = stand_in_events};
+    struct sproto_note n;
+    struct sproto_target t;
+    refresh_note(&n, &t);
+    pr_buf_set(&t.tag, STR("v1.3.0"));
+    deployed_look(&l, &n, &t, problem);
+    buf_clear(wait);
+    buf_put(wait, buf_str(&t.cluster));
+    EXPECT(!t.deployed);
+    int asks = x.asks;
+    decl_drop(&sproto_target_decl, &t);
+    decl_drop(&sproto_note_decl, &n);
+    cluster_app_drop(&x.app);
+    forgejo_client_free(l.forge);
+    server_stop(srv);
+    site_drop(&site);
+    return asks;
+}
+
+// main pinning an older release than the change's, as a late queued push can leave it (anvil's
+// v0.1.74 over v0.1.75), isn't refreshed to: told instead, for the session and hub.
+TEST(an_older_pin_on_main_is_told_and_not_refreshed_to) {
+    struct buf wait;
+    buf_init(&wait, alloc_heap());
+    struct buf problem;
+    buf_init(&problem, alloc_heap());
+    EXPECT_EQ(forward_look("Pin " FORGEJO_HOST "/o/app v1.1.0 (#9)", &wait, &problem), 0);
+    EXPECT_CONTAINS(buf_str(&problem), "Main pins an older release: Argo CD not refreshed");
+    EXPECT_CONTAINS(buf_str(&problem), "main pins app:v1.1.0, older than the change's v1.3.0");
+    EXPECT_CONTAINS(buf_str(&problem), "tell hub");
+    buf_drop(&problem);
+    buf_drop(&wait);
+}
+
+// main pinning the change's release, or a newer one, is refreshed to.
+TEST(a_pin_of_the_change_or_newer_is_refreshed_to) {
+    struct buf wait;
+    buf_init(&wait, alloc_heap());
+    struct buf problem;
+    buf_init(&problem, alloc_heap());
+    EXPECT_EQ(forward_look("Pin " FORGEJO_HOST "/o/app v1.3.0 (#9)", &wait, &problem), 1);
+    EXPECT_STR_EQ(buf_str(&problem), STR(""));
+    EXPECT_STR_EQ(buf_str(&wait), STR("asked Argo CD to refresh web, at  before the change"));
+    EXPECT_EQ(forward_look("Pin " FORGEJO_HOST "/o/app v1.4.0", &wait, &problem), 1);
+    EXPECT_STR_EQ(buf_str(&problem), STR(""));
+    buf_drop(&problem);
+    buf_drop(&wait);
+}
+
+// The change's pin not on main yet: a refresh would move no image, so it waits for the pin.
+TEST(no_pin_on_main_yet_waits_for_it) {
+    struct buf wait;
+    buf_init(&wait, alloc_heap());
+    struct buf problem;
+    buf_init(&problem, alloc_heap());
+    EXPECT_EQ(forward_look("", &wait, &problem), 0);
+    EXPECT_STR_EQ(buf_str(&problem), STR(""));
+    EXPECT_STR_EQ(buf_str(&wait), STR("main doesn't pin app:v1.3.0 yet, so web isn't refreshed"));
+    EXPECT_EQ(forward_look("Merge the docs", &wait, &problem), 0);
+    EXPECT_STR_EQ(buf_str(&wait), STR("main doesn't pin app:v1.3.0 yet, so web isn't refreshed"));
+    buf_drop(&problem);
+    buf_drop(&wait);
+}
+
 // What this PC installed being unreadable stops only the install step: the steps before it go on.
 STATUS static enum status installed_unread(void *context, struct pr_installs *out, struct pr_error *err) {
     (void)context;

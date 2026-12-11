@@ -236,6 +236,119 @@ STATUS static enum status pr_app_images(const struct pr_look *l, const struct sp
     return status_ok;
 }
 
+// The most commits a look reads for main's newest pin.
+#define PR_PIN_LOOKS ((size_t)50)
+
+// The release a pin commit names: the last word of "Pin <image> <tag>", the PR's " (#n)" after it
+// dropped; "" for any other commit.
+static str pr_pin_of(str first_line) {
+    str line = pr_trim(first_line);
+    if (!str_starts_with(line, STR("Pin "))) {
+        return STR("");
+    }
+    if (line.len > 0 && line.ptr[line.len - 1] == ')') {
+        size_t open = line.len;
+        while (open > 0 && line.ptr[open - 1] != '(') {
+            open--;
+        }
+        if (open > 1 && line.ptr[open - 2] == ' ' && open < line.len && line.ptr[open] == '#') {
+            line = pr_trim(str_slice(line, 0, open - 1));
+        }
+    }
+    size_t at = line.len;
+    while (at > 0 && line.ptr[at - 1] != ' ') {
+        at--;
+    }
+    str tag = str_slice(line, at, line.len - at);
+    return pr_is_version_tag(tag) ? tag : STR("");
+}
+
+// The release main's newest pin since from names, into out: what Argo CD reading main now would
+// move repo's images to. Empty when main has pinned nothing since, or not within the commits read.
+STATUS static enum status pr_main_pin(const struct pr_look *l, str repo, str from, struct buf *out,
+                                      struct pr_error *err) {
+    struct buf branch;
+    buf_init(&branch, alloc_heap());
+    struct forgejo_error ferr;
+    struct forgejo_commit_list after = {0};
+    enum status s = forgejo_default_branch(l->forge, repo, &branch, &ferr);
+    if (s == status_ok) {
+        s = forgejo_after(l->forge, repo, buf_str(&branch), from, &after, &ferr);
+    }
+    for (size_t i = 0; s == status_ok && i < after.len && i < PR_PIN_LOOKS && out->len == 0; i++) {
+        struct forgejo_commit_info info = {0};
+        s = forgejo_commit_of(l->forge, repo, buf_str(&after.items[i].sha), &info, &ferr);
+        if (s == status_ok) {
+            struct buf first;
+            buf_init(&first, alloc_heap());
+            pr_first_line(buf_str(&info.commit.message), &first);
+            buf_put(out, pr_pin_of(buf_str(&first)));
+            buf_drop(&first);
+        }
+        decl_drop(&forgejo_commit_info_decl, &info);
+    }
+    if (s != status_ok) {
+        pr_fail_forgejo(err, &ferr);
+    }
+    forgejo_list_drop(&forgejo_commit_decl, &after);
+    buf_drop(&branch);
+    return s;
+}
+
+// Whether asking Argo CD to read main would move app a, at revision, only forward (kb
+// argo-refresh-by-delivery-chain, "forward only"): main has to pin the change's own release or a
+// newer one, and nothing older than what the app runs. A queued push that ran late can merge an
+// older release's pin over a newer one (FORGEJO-86, anvil's v0.1.74 over v0.1.75), and a refresh
+// then would deploy the downgrade. Not forward, it says what it waits for in wait, or, for an
+// older pin on main, why in older. An app that runs none of the repo's images is always forward.
+STATUS static enum status pr_refresh_forward(const struct pr_look *l, const struct sproto_target *t,
+                                             const struct cluster_app *a, str revision, str want,
+                                             const struct pr_image images[2], bool *forward, struct buf *wait,
+                                             struct buf *older, struct pr_error *err) {
+    *forward = true;
+    bool runs = false;
+    for (size_t i = 0; i < 2; i++) {
+        runs = runs || cluster_app_tag(a, buf_str(&images[i].name)).len > 0;
+    }
+    if (!runs || l->forge == nullptr) {
+        return status_ok;
+    }
+    struct buf pin;
+    buf_init(&pin, alloc_heap());
+    if (pr_main_pin(l, buf_str(&t->repo), revision.len > 0 ? revision : want, &pin, err) != status_ok) {
+        buf_drop(&pin);
+        return status_failed;
+    }
+    str name = buf_str(&a->name);
+    for (size_t i = 0; i < 2 && *forward; i++) {
+        str image = buf_str(&images[i].name);
+        str running = cluster_app_tag(a, image);
+        str release = buf_str(&images[i].release);
+        if (running.len == 0) {
+            continue;
+        }
+        // No pin since what Argo CD has: reading main moves no image, so main pins what runs.
+        str pinned = pin.len > 0 ? buf_str(&pin) : running;
+        str base = pr_path_base(image);
+        if (pr_is_version_tag(release) && pr_is_version_tag(pinned) && !pr_at_least(pinned, release)) {
+            *forward = false;
+            if (pin.len == 0) {
+                buf_format(wait, "main doesn't pin %.*s:%.*s yet, so %.*s isn't refreshed", (int)base.len, base.ptr,
+                           (int)release.len, release.ptr, (int)name.len, name.ptr);
+            } else {
+                buf_format(older, "main pins %.*s:%.*s, older than the change's %.*s", (int)base.len, base.ptr,
+                           (int)pinned.len, pinned.ptr, (int)release.len, release.ptr);
+            }
+        } else if (pin.len > 0 && pr_is_version_tag(running) && !pr_at_least(pinned, running)) {
+            *forward = false;
+            buf_format(older, "main pins %.*s:%.*s, older than the %.*s it runs", (int)base.len, base.ptr,
+                       (int)pinned.len, pinned.ptr, (int)running.len, running.ptr);
+        }
+    }
+    buf_drop(&pin);
+    return status_ok;
+}
+
 // The refresh t asked of Argo CD for the app named app, nullptr for none.
 static struct sproto_refresh *pr_refresh_of(struct sproto_target *t, str app) {
     for (size_t i = 0; i < t->refreshes.len; i++) {
@@ -252,13 +365,43 @@ static struct sproto_refresh *pr_refresh_of(struct sproto_target *t, str app) {
 // before the change asks, once. While the refresh is asked (the annotation is on the app) or Argo
 // CD hasn't compared the app since, it waits. A refresh that came and went with the app still
 // before the change, or that couldn't be asked, is a problem, told with Argo CD's events then and
-// never asked again; the record keeps the events, so what the session hears stays the same.
+// never asked again; the record keeps the events, so what the session hears stays the same. A
+// refresh that would move the app back is never asked (pr_refresh_forward): an older pin on main
+// is told instead, for the session and hub, on every look until main pins forward again.
 STATUS static enum status pr_refresh_app(const struct pr_look *l, const struct sproto_note *n,
                                          struct sproto_target *t, const struct cluster_app *a, str revision,
-                                         struct buf *wait, struct buf *problem) {
+                                         str want, const struct pr_image images[2], struct buf *wait,
+                                         struct buf *problem, struct pr_error *err) {
     str name = buf_str(&a->name);
     str rev = pr_short(revision);
     struct sproto_refresh *r = pr_refresh_of(t, name);
+    if (r == nullptr && l->refresh != nullptr) {
+        bool forward = true;
+        struct buf older;
+        buf_init(&older, alloc_heap());
+        if (pr_refresh_forward(l, t, a, revision, want, images, &forward, wait, &older, err) != status_ok) {
+            buf_drop(&older);
+            return status_failed;
+        }
+        if (older.len > 0) {
+            struct sproto_notice x;
+            sproto_notice_new(&x, alloc_heap(), STR("Main pins an older release: Argo CD not refreshed"),
+                              buf_str(&n->title), buf_str(&n->url));
+            sproto_notice_text(&x, STR("app"), name);
+            sproto_notice_text(&x, STR("commit"), rev);
+            sproto_notice_row(&x, STR("main"), buf_str(&older));
+            sproto_notice_row(&x, STR("waiting for"), STR("main pinning the change's release or a newer one"));
+            sproto_notice_claude(&x, STR("not refreshed"),
+                                 STR("a refresh would deploy the older release; tell hub (kb "
+                                     "argo-refresh-by-delivery-chain, forward only)"));
+            sproto_notice_write(&x, problem);
+            sproto_notice_drop(&x);
+        }
+        buf_drop(&older);
+        if (!forward) {
+            return status_ok;
+        }
+    }
     if (r == nullptr && l->refresh != nullptr) {
         bool asked = false;
         struct buf before;
@@ -350,7 +493,7 @@ STATUS static enum status pr_app_runs(const struct pr_look *l, const struct spro
     str name = buf_str(&a->name);
     str health = buf_str(&a->health);
     if (!held) {
-        return pr_refresh_app(l, n, t, a, revision, wait, problem);
+        return pr_refresh_app(l, n, t, a, revision, want, images, wait, problem, err);
     }
     if (a->errors.len > 0) {
         pr_app_notice(n, a, STR("Cluster can't apply"), revision, STR(""), buf_str(&a->errors.items[0]),
