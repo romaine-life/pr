@@ -296,6 +296,7 @@ STATUS static enum status pr_refresh_app(const struct pr_look *l, const struct s
     if (!r->failed) {
         r->failed = true;
         struct pr_error why;
+        pr_buf_set(&r->events, STR("")); // a record read back or made empty has no allocator yet
         if (l->events != nullptr && l->events(l->context, name, &r->events, &why) != status_ok) {
             buf_clear(&r->events);
             pr_buf_set(&r->events, STR("strip-owner couldn't read them: "));
