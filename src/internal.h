@@ -189,8 +189,13 @@ STATUS enum status pr_lookup_run(struct forgejo_client *c, str repo, int64_t num
 
 // --- The caller's world (world.c) and the hold (hold.c) ------------------------------------------
 
-// The world the caller runs in, into *mine (lang_mine_drop); failed outside every world.
+// The world the caller runs in, into *mine (pr_world_let_go); failed outside every world. In the
+// world's own process, on pr's run thread, the World it was handed (lang_world_current) with the
+// caller's pane (ORD-1004).
 STATUS enum status pr_world_connect(struct lang_mine *mine);
+// Lets go of what pr_world_connect gave: a World it dialled is closed and freed, the app's own left
+// to entry.
+void pr_world_let_go(struct lang_mine *mine);
 // The caller's pane as "%N", appended; nothing for a program in no pane.
 void pr_world_pane(const struct lang_mine *mine, struct buf *out);
 // Sets a tab option on the caller's tab, its failure let go.

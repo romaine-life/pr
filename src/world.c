@@ -5,7 +5,40 @@
 
 #include <language.h>
 
+// The caller's pane as the world knows it, into mine: a Query of the caller's pane_id, as
+// connect_caller asks it.
+static void pr_app_pane(struct lang_world *w, struct lang_mine *mine) {
+    struct lang_caller caller = {0};
+    struct lang_target target = {0};
+    lang_target_set_caller(&target, &caller);
+    struct lang_field_ref field = {0};
+    lang_field_ref_set_known(&field, lang_field_pane_id);
+    struct lang_query query = {.target = &target, .fields = {&field, 1}};
+    struct lang_record *record = nullptr;
+    struct lang_world_error werr;
+    if (lang_world_query(w, &query, &record, &werr) != status_ok) {
+        return; // a pr in no pane
+    }
+    for (size_t i = 0; i < record->values.len && !mine->has_pane; i++) {
+        const struct lang_value *v = record->values.items[i].value;
+        const struct lang_pane_id *pane = v != nullptr ? lang_value_get_pane(v) : nullptr;
+        if (pane != nullptr) {
+            mine->has_pane = true;
+            mine->pane = pane->id;
+        }
+    }
+    lang_free(alloc_heap(), &lang_record_desc, record);
+}
+
 enum status pr_world_connect(struct lang_mine *mine) {
+    struct lang_world *app = lang_world_current();
+    if (app != nullptr) {
+        // In the world's own process pr is no world's caller: the World it was handed on its run
+        // thread, which entry made and frees (ORD-1004).
+        *mine = (struct lang_mine){.world = app};
+        pr_app_pane(app, mine);
+        return status_ok;
+    }
     struct platform_caller_facts f;
     platform_caller_facts(alloc_heap(), &f);
     struct lang_caller_facts facts = {
@@ -19,6 +52,13 @@ enum status pr_world_connect(struct lang_mine *mine) {
     enum status s = lang_world_connect_caller(alloc_heap(), buf_str(&f.ix), &facts, mine, &werr);
     platform_caller_facts_drop(&f);
     return s;
+}
+
+void pr_world_let_go(struct lang_mine *mine) {
+    if (mine->world == lang_world_current()) {
+        mine->world = nullptr;
+    }
+    lang_mine_drop(mine);
 }
 
 void pr_world_pane(const struct lang_mine *mine, struct buf *out) {
@@ -45,13 +85,22 @@ static struct buf pr_pane;
 static atomic_int pr_pane_state; // 0 not yet, 1 reading, 2 read
 
 static void pr_caller_pane(struct buf *out) {
+    if (lang_world_current() != nullptr) {
+        // In the world's own process each pr runs in a pane of its own: read it every time.
+        struct lang_mine mine;
+        if (pr_world_connect(&mine) == status_ok) {
+            pr_world_pane(&mine, out);
+            pr_world_let_go(&mine);
+        }
+        return;
+    }
     int expected = 0;
     if (atomic_compare_exchange_strong(&pr_pane_state, &expected, 1)) {
         buf_init(&pr_pane, alloc_process());
         struct lang_mine mine;
         if (pr_world_connect(&mine) == status_ok) {
             pr_world_pane(&mine, &pr_pane);
-            lang_mine_drop(&mine);
+            pr_world_let_go(&mine);
         }
         atomic_store(&pr_pane_state, 2);
     }
