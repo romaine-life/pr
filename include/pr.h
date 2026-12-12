@@ -384,8 +384,7 @@ bool pr_pc_report_of(const struct pr_pc_message *m, str tool, struct pr_pc_repor
 
 // What one look at a delivery needs. forge is the home Forgejo; each function is given context.
 // installed, cluster, reports and pc_reports are nullptr where there is nothing of theirs to wait
-// for: no at-update here, no cluster, no applier, only this PC's install. installed failing stops
-// nothing but the install step, which waits until it can be read.
+// for: no at-update here, no cluster, no applier, only this PC's install.
 struct pr_look {
     struct forgejo_client *forge;
     void *context;
@@ -396,12 +395,6 @@ struct pr_look {
     int64_t (*now)(void *context);
     // Every Argo CD app on the home cluster, or why strip-owner can't say.
     STATUS enum status (*cluster)(void *context, struct cluster_apps *out, struct pr_error *err);
-    // Asks Argo CD on the home cluster to refresh the app named app, which only makes it read Git
-    // again (ORD-1091): *asked is false where the app isn't the home cluster's, and before gets
-    // when Argo CD had last compared it. nullptr asks nothing.
-    STATUS enum status (*refresh)(void *context, str app, bool *asked, struct buf *before, struct pr_error *err);
-    // The home cluster's events about the app named app, a line each, appended to out.
-    STATUS enum status (*events)(void *context, str app, struct buf *out, struct pr_error *err);
     // An applier's reports, by its activity source, of applying repo since a moment, oldest first.
     STATUS enum status (*reports)(void *context, str source, str repo, int64_t since, struct pr_apply_reports *out,
                                   struct pr_error *err);

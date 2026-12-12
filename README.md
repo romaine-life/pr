@@ -66,15 +66,7 @@ Where the C differs from the Rust:
 - GitHub is not read: a GitHub repository's take-up (`Upstream`), its install and its work
   package are told as unreadable, and a release named by a commit never carries a take-up.
 - A PC's installed tools are not read from its at-update (`read_installed` fails, saying so):
-  the C pr finds no process or program by name. A look whose `installed` fails goes on, and only
-  a target at its install step that its run doesn't deliver to the PCs waits on it
-  ([ORD-1091](https://openproject.home.romaine.life/wp/ORD-1091)).
-- An app on the home cluster still before the change is asked a refresh of Argo CD once, through
-  the look's `refresh`, since that Argo CD reads Git only on Forgejo's push webhook
-  ([ORD-1091](https://openproject.home.romaine.life/wp/ORD-1091)). The target keeps the ask
-  (`refreshes`) and waits while Argo CD refreshes. A refresh that came and went with the app
-  still before the change, or that the cluster refused, is a problem ("Argo CD refresh didn't
-  reach main") with Argo CD's events, read once through `events`, and is never asked again.
+  the C pr finds no process or program by name.
 - A malformed `release.toml`, a PC's `machine/state.json` or an at-update list is worded as
   ix/decl and tomlc17 word it.
 - Text that isn't UTF-8 keeps its bytes where the Rust showed U+FFFD.

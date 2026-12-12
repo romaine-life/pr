@@ -236,90 +236,11 @@ STATUS static enum status pr_app_images(const struct pr_look *l, const struct sp
     return status_ok;
 }
 
-// The refresh t asked of Argo CD for the app named app, nullptr for none.
-static struct sproto_refresh *pr_refresh_of(struct sproto_target *t, str app) {
-    for (size_t i = 0; i < t->refreshes.len; i++) {
-        if (str_eq(buf_str(&t->refreshes.items[i].app), app)) {
-            return &t->refreshes.items[i];
-        }
-    }
-    return nullptr;
-}
-
-// What app a, at revision before the change, waits for (wait), or what went wrong (problem). Argo
-// CD on the home cluster reads Git only on Forgejo's push webhook, so a lost webhook leaves the
-// change undeployed until someone asks it to refresh (ORD-1091). The first look to find the app
-// before the change asks, once. While the refresh is asked (the annotation is on the app) or Argo
-// CD hasn't compared the app since, it waits. A refresh that came and went with the app still
-// before the change, or that couldn't be asked, is a problem, told with Argo CD's events then and
-// never asked again; the record keeps the events, so what the session hears stays the same.
-STATUS static enum status pr_refresh_app(const struct pr_look *l, const struct sproto_note *n,
-                                         struct sproto_target *t, const struct cluster_app *a, str revision,
-                                         struct buf *wait, struct buf *problem) {
-    str name = buf_str(&a->name);
-    str rev = pr_short(revision);
-    struct sproto_refresh *r = pr_refresh_of(t, name);
-    if (r == nullptr && l->refresh != nullptr) {
-        bool asked = false;
-        struct buf before;
-        buf_init(&before, alloc_heap());
-        struct pr_error why;
-        if (l->refresh(l->context, name, &asked, &before, &why) != status_ok) {
-            r = DECL_PUSH(t->refreshes, alloc_heap());
-            pr_record_copy(&sproto_refresh_decl, &(struct sproto_refresh){0}, r);
-            pr_buf_set(&r->app, name);
-            r->failed = true;
-            pr_buf_set(&r->events, STR("strip-owner couldn't ask: "));
-            buf_put(&r->events, pr_error_text(&why));
-        } else if (asked) {
-            r = DECL_PUSH(t->refreshes, alloc_heap());
-            pr_record_copy(&sproto_refresh_decl, &(struct sproto_refresh){0}, r);
-            pr_buf_set(&r->app, name);
-            pr_buf_set(&r->before, buf_str(&before));
-            buf_format(wait, "asked Argo CD to refresh %.*s, at %.*s before the change", (int)name.len, name.ptr,
-                       (int)rev.len, rev.ptr);
-            buf_drop(&before);
-            return status_ok;
-        }
-        buf_drop(&before);
-    }
-    if (r == nullptr) {
-        buf_format(wait, "Argo CD has %.*s at %.*s, before the change", (int)name.len, name.ptr, (int)rev.len,
-                   rev.ptr);
-        return status_ok;
-    }
-    if (!r->failed && (a->refresh.len > 0 || str_eq(buf_str(&a->reconciled), buf_str(&r->before)))) {
-        buf_format(wait, "Argo CD is refreshing %.*s, at %.*s before the change", (int)name.len, name.ptr,
-                   (int)rev.len, rev.ptr);
-        return status_ok;
-    }
-    if (!r->failed) {
-        r->failed = true;
-        struct pr_error why;
-        pr_buf_set(&r->events, STR("")); // a record read back or made empty has no allocator yet
-        if (l->events != nullptr && l->events(l->context, name, &r->events, &why) != status_ok) {
-            buf_clear(&r->events);
-            pr_buf_set(&r->events, STR("strip-owner couldn't read them: "));
-            buf_put(&r->events, pr_error_text(&why));
-        }
-    }
-    struct sproto_notice x;
-    sproto_notice_new(&x, alloc_heap(), STR("Argo CD refresh didn't reach main"), buf_str(&n->title),
-                      buf_str(&n->url));
-    sproto_notice_text(&x, STR("app"), name);
-    sproto_notice_text(&x, STR("commit"), rev);
-    sproto_notice_row(&x, STR("waiting for"), STR("Argo CD having a commit holding the change"));
-    sproto_notice_said(&x, STR("Argo CD's events"), buf_str(&r->events));
-    sproto_notice_claude(&x, STR("not retried"), STR("strip-owner asks Argo CD to refresh an app once"));
-    sproto_notice_write(&x, problem);
-    sproto_notice_drop(&x);
-    return status_ok;
-}
-
 // What app a still waits for before it runs the change (wait), or what went wrong (problem).
-STATUS static enum status pr_app_runs(const struct pr_look *l, const struct sproto_note *n, struct sproto_target *t,
-                                      const struct cluster_app *a, str want, const struct pr_image images[2],
-                                      struct buf *wait, struct buf *problem, struct pr_error *err) {
+STATUS static enum status pr_app_runs(const struct pr_look *l, const struct sproto_note *n,
+                                      const struct sproto_target *t, const struct cluster_app *a, str want,
+                                      const struct pr_image images[2], struct buf *wait, struct buf *problem,
+                                      struct pr_error *err) {
     str repo = buf_str(&t->repo);
     str operation = buf_str(&a->operation);
     if (str_eq(operation, STR("Failed")) || str_eq(operation, STR("Error"))) {
@@ -350,9 +271,10 @@ STATUS static enum status pr_app_runs(const struct pr_look *l, const struct spro
     str name = buf_str(&a->name);
     str health = buf_str(&a->health);
     if (!held) {
-        return pr_refresh_app(l, n, t, a, revision, wait, problem);
-    }
-    if (a->errors.len > 0) {
+        str rev = pr_short(revision);
+        buf_format(wait, "Argo CD has %.*s at %.*s, before the change", (int)name.len, name.ptr, (int)rev.len,
+                   rev.ptr);
+    } else if (a->errors.len > 0) {
         pr_app_notice(n, a, STR("Cluster can't apply"), revision, STR(""), buf_str(&a->errors.items[0]),
                       STR("the cluster running a fix, from a new PR"), problem);
     } else if (!str_eq(buf_str(&a->sync), STR("Synced"))) {
