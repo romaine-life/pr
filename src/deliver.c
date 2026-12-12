@@ -808,20 +808,27 @@ STATUS static enum status pr_look_release(const struct pr_look *l, const struct 
 }
 
 // t's install step: on this PC and, where its run delivers it, on every home PC it goes to.
+// unread is why what this PC installed couldn't be read, nullptr when it was.
 STATUS static enum status pr_look_install(const struct pr_look *l, const struct sproto_note *n,
                                           struct sproto_target *t, const struct pr_installs *installed,
-                                          int64_t now, struct pr_gathered *g, struct pr_error *err) {
+                                          const struct pr_error *unread, int64_t now, struct pr_gathered *g,
+                                          struct pr_error *err) {
     // A release its run delivers to the PCs is waited for on them whether or not this PC has the
     // app yet: a first release, or one this PC never installed, isn't delivered by publishing it
     // (AGT-84).
     const struct pr_install *found = pr_installed_of(installed, buf_str(&t->repo));
-    if ((found == nullptr && !t->delivers) || t->tag.len == 0) {
+    if ((found == nullptr && !t->delivers && unread == nullptr) || t->tag.len == 0) {
         t->done = true;
         return status_ok;
     }
     pr_buf_set(&t->tool, found != nullptr ? buf_str(&found->tool) : STR(""));
     if (t->tool.len == 0) {
         pr_tool_of(l, buf_str(&t->repo), buf_str(&t->tag), &t->tool);
+    }
+    // Whether this PC has the app isn't known, so a release nothing delivers to the PCs waits at
+    // this step until it is; the steps before it went on (ORD-1091, hub's ruling (a)).
+    if (unread != nullptr && !t->delivers) {
+        return status_ok;
     }
     bool done = found != nullptr && pr_at_least(buf_str(&found->tag), buf_str(&t->tag));
     if (l->pc_reports != nullptr || t->delivers) {
@@ -855,8 +862,8 @@ static void pr_targets_append(struct sproto_delivery *d, struct sproto_delivery 
 // One look at the target at i of d, a copy of it in t.
 STATUS static enum status pr_look_target(const struct pr_look *l, const struct sproto_note *n,
                                          struct sproto_delivery *d, size_t i, struct sproto_target *t,
-                                         const struct pr_installs *installed, int64_t now, struct pr_gathered *g,
-                                         struct pr_error *err) {
+                                         const struct pr_installs *installed, const struct pr_error *unread,
+                                         int64_t now, struct pr_gathered *g, struct pr_error *err) {
     enum status s = status_ok;
     if (!t->released) {
         struct buf doing;
@@ -900,7 +907,7 @@ STATUS static enum status pr_look_target(const struct pr_look *l, const struct s
     }
     buf_drop(&problem);
     if (s == status_ok && t->released && t->followed && t->deployed && t->applied) {
-        s = pr_look_install(l, n, t, installed, now, g, err);
+        s = pr_look_install(l, n, t, installed, unread, now, g, err);
     }
     return s;
 }
@@ -955,10 +962,15 @@ enum status pr_advance(const struct pr_look *l, const struct sproto_note *n, str
                        struct buf *problem, struct sproto_timings *times, struct pr_error *err) {
     int64_t now = l->now(l->context);
     pr_first_target(n, d);
+    // What this PC installed is read once a look. Unread, the look goes on, and only a target at
+    // its install step waits on it (ORD-1091).
     struct pr_installs installed = {0};
-    if (l->installed != nullptr && l->installed(l->context, &installed, err) != status_ok) {
+    struct pr_error why_unread;
+    const struct pr_error *unread = nullptr;
+    if (l->installed != nullptr && l->installed(l->context, &installed, &why_unread) != status_ok) {
         pr_installs_drop(&installed);
-        return status_failed;
+        installed = (struct pr_installs){0};
+        unread = &why_unread;
     }
     struct pr_gathered g = {0};
     enum status s = status_ok;
@@ -977,7 +989,7 @@ enum status pr_advance(const struct pr_look *l, const struct sproto_note *n, str
         struct sproto_target t = {0};
         if (s == status_ok) {
             pr_record_copy(&sproto_target_decl, &d->targets.items[i], &t);
-            s = pr_look_target(l, n, d, i, &t, &installed, now, &g, err);
+            s = pr_look_target(l, n, d, i, &t, &installed, unread, now, &g, err);
         }
         if (s == status_ok) {
             decl_drop(&sproto_target_decl, &d->targets.items[i]);
