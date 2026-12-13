@@ -10,7 +10,8 @@
 
 // ---- The stand-in
 
-// Paths (the query dropped) and their answers, whatever the method.
+// Paths and their answers, whatever the method: a path set with its query answers only that
+// query, else the query is dropped.
 struct site {
     size_t count;
     struct buf paths[32];
@@ -39,6 +40,17 @@ static void serve_site(void *ctx, size_t, const struct seen *req, struct conn *c
     str query = STR("");
     pr_cut(target, STR("?"), &path, &query);
     pr_strip_prefix(path, STR("/api/v1"), &path);
+    struct buf full;
+    buf_init(&full, alloc_heap());
+    buf_format(&full, "%.*s?%.*s", (int)path.len, path.ptr, (int)query.len, query.ptr);
+    for (size_t i = 0; i < s->count; i++) {
+        if (str_eq(buf_str(&s->paths[i]), buf_str(&full))) {
+            buf_drop(&full);
+            server_reply(c, 200, buf_str(&s->bodies[i]));
+            return;
+        }
+    }
+    buf_drop(&full);
     for (size_t i = 0; i < s->count; i++) {
         if (str_eq(buf_str(&s->paths[i]), path)) {
             server_reply(c, 200, buf_str(&s->bodies[i]));
@@ -459,6 +471,54 @@ TEST(logs_prints_a_failed_log_and_why_a_job_was_skipped) {
               status_ok);
     buf_drop(&out);
     buf_drop(&b);
+    pr_log_target_drop(&t);
+    forgejo_client_free(c);
+    server_stop(srv);
+    site_drop(&s);
+}
+
+// MQ-69: a pull request opened again on a closed one's head commit. The commit's statuses name both
+// pull requests' runs (Forgejo keeps the newest per context, and a context only the closed one's run
+// wrote stays its); the pull request's logs read only its own run, never the closed one's failure.
+TEST(a_pull_requests_runs_are_its_own_not_its_commits) {
+    struct site s = {0};
+    site_set(&s, STR("/repos/o/app/pulls/23"), STR("{\"number\":23,\"head\":{\"sha\":\"0c258ca000\"}}"));
+    site_set(&s, STR("/repos/o/app/commits/0c258ca000/status"),
+             STR("{\"statuses\":["
+                 "{\"context\":\"Suite release / build (pull_request)\",\"status\":\"skipped\","
+                 "\"target_url\":\"/o/app/actions/runs/85/jobs/10\"},"
+                 "{\"context\":\"Suite release / check-build (pull_request)\",\"status\":\"success\","
+                 "\"target_url\":\"/o/app/actions/runs/88/jobs/11\"},"
+                 "{\"context\":\"Suite default / scope (pull_request)\",\"status\":\"success\","
+                 "\"target_url\":\"/o/app/actions/runs/86/jobs/0\"}]}"));
+    site_set(&s, STR("/repos/o/app/actions/runs?run_number=85&limit=1"),
+             STR("{\"workflow_runs\":[{\"id\":850,\"index_in_repo\":85,\"event\":\"pull_request\",\"prettyref\":\"#22\"}]}"));
+    site_set(&s, STR("/repos/o/app/actions/runs?run_number=86&limit=1"),
+             STR("{\"workflow_runs\":[{\"id\":860,\"index_in_repo\":86,\"event\":\"pull_request\",\"prettyref\":\"#23\"}]}"));
+    site_set(&s, STR("/repos/o/app/actions/runs?run_number=88&limit=1"),
+             STR("{\"workflow_runs\":[{\"id\":880,\"index_in_repo\":88,\"event\":\"pull_request\",\"prettyref\":\"#23\"}]}"));
+    struct server *srv = server_start(serve_site, &s);
+    struct forgejo_client *c = client_of(srv);
+    str args[] = {STR("o/app"), STR("23")};
+    struct pr_log_target t;
+    size_t used = 0;
+    struct pr_error err;
+    CHECK_EQ(pr_parse_log_target(args, 2, &t, &used, &err), status_ok);
+    struct pr_runs runs = {0};
+    CHECK_EQ(pr_target_runs(c, &t, &runs, &err), status_ok);
+    CHECK_EQ(runs.len, 2U);
+    EXPECT_EQ(runs.items[0], 86);
+    EXPECT_EQ(runs.items[1], 88);
+    pr_runs_drop(&runs);
+    pr_log_target_drop(&t);
+
+    // Before its own runs report, the closed one's are no run of its.
+    str only_closed[] = {STR("o/app"), STR("24")};
+    site_set(&s, STR("/repos/o/app/pulls/24"), STR("{\"number\":24,\"head\":{\"sha\":\"0c258ca000\"}}"));
+    CHECK_EQ(pr_parse_log_target(only_closed, 2, &t, &used, &err), status_ok);
+    EXPECT_EQ(pr_target_runs(c, &t, &runs, &err), status_failed);
+    EXPECT(pr_contains(pr_error_text(&err), STR("#24 has reported on 0c258ca")));
+    pr_runs_drop(&runs);
     pr_log_target_drop(&t);
     forgejo_client_free(c);
     server_stop(srv);

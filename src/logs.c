@@ -488,29 +488,51 @@ enum status pr_target_runs(struct forgejo_client *c, const struct pr_log_target 
     if (s == status_ok) {
         s = forgejo_statuses(c, repo, buf_str(&pr.head.sha), &statuses, &ferr);
     }
+    // The runs of this pull request only (MQ-69): the head commit's statuses come from every run on
+    // it, so a pull request opened again on a closed one's commit named the closed one's runs too, and
+    // its failed job was the log shown (ix/source#23 showed #22's check-build). A run's prettyref is
+    // "#<n>" for the pull request it was triggered for.
+    struct buf own;
+    buf_init(&own, alloc_heap());
+    buf_format(&own, "#%lld", (long long)t->pr.number);
+    struct pr_runs named = {0};
     if (s != status_ok) {
         pr_fail_forgejo(err, &ferr);
     } else {
         for (size_t i = 0; i < statuses.len; i++) {
             int64_t run = 0;
             int64_t job = 0;
-            if (pr_job_url(buf_str(&statuses.items[i].target_url), &run, &job) && !pr_runs_has(out, run)) {
-                pr_runs_push(out, run);
+            if (pr_job_url(buf_str(&statuses.items[i].target_url), &run, &job) && !pr_runs_has(&named, run)) {
+                pr_runs_push(&named, run);
             }
         }
+        for (size_t i = 0; i < named.len && s == status_ok; i++) {
+            struct forgejo_run run = {0};
+            s = forgejo_run(c, repo, named.items[i], &run, &ferr);
+            if (s != status_ok) {
+                pr_fail_forgejo(err, &ferr);
+            } else if (str_eq(buf_str(&run.event), STR("pull_request")) && str_eq(buf_str(&run.ref), buf_str(&own))) {
+                pr_runs_push(out, named.items[i]);
+            }
+            decl_drop(&forgejo_run_decl, &run);
+        }
+    }
+    if (s == status_ok) {
         if (out->len == 0) {
             struct buf name;
             buf_init(&name, alloc_heap());
             pr_ref_text(&t->pr, &name);
             str sha = pr_short(buf_str(&pr.head.sha));
-            pr_fail(err, pr_other, "no run has reported on %.*s, the head of %.*s", (int)sha.len, sha.ptr,
-                    (int)name.len, name.ptr);
+            pr_fail(err, pr_other, "no run of %.*s has reported on %.*s, its head", (int)name.len, name.ptr,
+                    (int)sha.len, sha.ptr);
             buf_drop(&name);
             s = status_failed;
         } else {
             qsort(out->items, out->len, sizeof out->items[0], pr_compare_i64);
         }
     }
+    pr_runs_drop(&named);
+    buf_drop(&own);
     forgejo_list_drop(&forgejo_status_decl, &statuses);
     decl_drop(&forgejo_pr_decl, &pr);
     return s;
