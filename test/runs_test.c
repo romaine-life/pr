@@ -642,6 +642,70 @@ TEST(ready_judges_a_pull_requests_own_checks_not_its_commits) {
     site_drop(&s);
 }
 
+// SES-1011: a check fails while others still run. The watch ends at that poll, naming the failed
+// check and the ones still pending, rather than waiting for them all (ix/entry#45 waited 35
+// minutes).
+static void ses1011_site(struct site *s) {
+    site_set(s, STR("/repos/o/app/pulls/23"),
+             STR("{\"number\":23,\"state\":\"open\",\"title\":\"Again\",\"mergeable\":true,"
+                 "\"html_url\":\"https://forgejo.romaine.life/o/app/pulls/23\","
+                 "\"head\":{\"sha\":\"0c258ca000\",\"ref\":\"again\"},\"base\":{\"ref\":\"main\"}}"));
+    site_set(s, STR("/repos/o/app/commits/0c258ca000/status"),
+             STR("{\"statuses\":["
+                 "{\"context\":\"Suite c / check-build (pull_request)\",\"status\":\"failure\","
+                 "\"target_url\":\"/o/app/actions/runs/86/jobs/1\"},"
+                 "{\"context\":\"Suite c / test-linux (pull_request)\",\"status\":\"pending\","
+                 "\"target_url\":\"/o/app/actions/runs/86/jobs/2\"},"
+                 "{\"context\":\"Suite c / test-windows (pull_request)\",\"status\":\"pending\","
+                 "\"target_url\":\"/o/app/actions/runs/86/jobs/3\"},"
+                 "{\"context\":\"Suite default / scope (pull_request)\",\"status\":\"success\","
+                 "\"target_url\":\"/o/app/actions/runs/86/jobs/0\"}]}"));
+    site_set(s, STR("/repos/o/app/actions/runs?run_number=86&limit=1"),
+             STR("{\"workflow_runs\":[{\"id\":860,\"index_in_repo\":86,\"event\":\"pull_request\",\"prettyref\":\"#23\","
+                 "\"status\":\"running\"}]}"));
+}
+
+TEST(watch_ends_at_a_failed_check_naming_the_ones_still_pending) {
+    struct site s = {0};
+    ses1011_site(&s);
+    struct server *srv = server_start(serve_site, &s);
+    struct forgejo_client *c = client_of(srv);
+    struct pr_ref r = mq69_pr();
+    struct pr_ci ci = {.c = c, .r = &r};
+    buf_init(&ci.base, alloc_heap());
+    struct pr_head_checks got = {0};
+    struct pr_error err;
+    CHECK_EQ(pr_ci_poll(&ci, &got, &err), status_ok);
+    EXPECT_EQ(got.total, 4);
+    EXPECT(got.busy);
+    EXPECT_EQ(got.failing, 1);
+    EXPECT(str_eq(buf_str(&got.failed), STR("Suite c / check-build (pull_request)")));
+    EXPECT(str_eq(buf_str(&got.waiting),
+                  STR("Suite c / test-linux (pull_request), Suite c / test-windows (pull_request)")));
+    // The first poll that sees the failure ends the watch, on no error of its own: the verdict that
+    // follows is the PR's own (1 failing, 2 pending).
+    struct pr_settle settle;
+    pr_settle_init(&settle, 60ULL * 60 * 1000, 1000);
+    bool stopped = true;
+    EXPECT(pr_settle_step(&settle, 1000, &got, &ci, &stopped, &err));
+    EXPECT(!stopped);
+    struct pr_ci_result result = {.failing = 1, .pending = 2};
+    struct pr_error verdict;
+    EXPECT_EQ(pr_verdict(nullptr, &result, &verdict), status_failed);
+    str text = pr_error_text(&verdict);
+    EXPECT(pr_contains(text, STR("1 failing, 2 pending")));
+    // While every check still runs and none failed, it waits.
+    struct pr_head_checks running = {.total = 3, .busy = true};
+    EXPECT(!pr_settle_step(&settle, 2000, &running, &ci, &stopped, &err));
+    pr_settle_drop(&settle);
+    pr_head_checks_drop(&got);
+    buf_drop(&ci.base);
+    pr_ref_drop(&r);
+    forgejo_client_free(c);
+    server_stop(srv);
+    site_drop(&s);
+}
+
 TEST(a_follow_settles_when_its_jobs_end) {
     struct forgejo_job_list all = {0};
     struct forgejo_job *a = DECL_PUSH(all, alloc_heap());

@@ -43,6 +43,11 @@ bool pr_settle_step(struct pr_settle *s, uint64_t now_ms, const struct pr_head_c
         s->expected = -1;
     }
     uint64_t waited = now_ms > s->since_ms ? now_ms - s->since_ms : 0;
+    // A failed check is the answer: the watch doesn't wait on the rest (SES-1011: ix/entry#45's
+    // check failed at 09:05:34, and the watch said so at 09:40:47, when the last one ended).
+    if (p->failing > 0) {
+        return true;
+    }
     if (p->busy) {
         s->last = -1;
     } else if (p->total != s->last) {
@@ -139,6 +144,11 @@ enum status pr_watch(const struct pr_ref *r, str local_dir, uint64_t timeout_ms,
         pr_say(w, "%.*s %.*s head=%.*s checks=%lld %.*s\n", (int)stamp.len, stamp.ptr, (int)name.len, name.ptr,
                (int)sha.len, sha.ptr, (long long)p.total, (int)p.counts.len, p.counts.ptr);
         bool done = pr_settle_step(&s, platform_timer_ms(), &p, &ci, &stopped, &why);
+        if (done && !stopped && p.failing > 0 && p.busy) {
+            pr_say(w, "%.*s %.*s failed: %.*s; not waiting on the checks still pending: %.*s\n", (int)stamp.len,
+                   stamp.ptr, (int)name.len, name.ptr, (int)p.failed.len, p.failed.ptr, (int)p.waiting.len,
+                   p.waiting.ptr);
+        }
         bool busy = p.busy;
         pr_head_checks_drop(&p);
         if (done) {

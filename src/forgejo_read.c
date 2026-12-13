@@ -581,6 +581,15 @@ void pr_head_checks_drop(struct pr_head_checks *p) {
     buf_drop(&p->title);
     buf_drop(&p->url);
     buf_drop(&p->counts);
+    buf_drop(&p->failed);
+    buf_drop(&p->waiting);
+}
+
+static void pr_name_into(struct buf *list, str name) {
+    if (list->len > 0) {
+        buf_put(list, STR(", "));
+    }
+    buf_put(list, name);
 }
 
 enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_error *err) {
@@ -610,6 +619,20 @@ enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_e
     pr_buf_set(&out->url, buf_str(&pr.html_url));
     out->total = (int64_t)statuses.len;
     out->busy = pending > 0;
+    out->failing = failing;
+    pr_buf_set(&out->failed, STR(""));
+    pr_buf_set(&out->waiting, STR(""));
+    for (size_t i = 0; i < statuses.len; i++) {
+        int64_t p = 0;
+        int64_t f = 0;
+        int64_t n = 0;
+        pr_tally_one(&statuses.items[i], &p, &f, &n);
+        if (f > 0) {
+            pr_name_into(&out->failed, buf_str(&statuses.items[i].context));
+        } else if (p > 0) {
+            pr_name_into(&out->waiting, buf_str(&statuses.items[i].context));
+        }
+    }
     pr_buf_set(&out->counts, STR(""));
     buf_format(&out->counts, "pending=%lld failing=%lld warning=%lld", (long long)pending, (long long)failing,
                (long long)neutral);

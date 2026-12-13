@@ -317,6 +317,11 @@ struct pr_head_checks {
     int64_t total;
     bool busy;
     struct buf counts;
+    // A check failed: the watch ends at once (SES-1011), naming the failed and the still pending
+    // checks, each list joined by ", ".
+    int64_t failing;
+    struct buf failed;
+    struct buf waiting;
 };
 void pr_head_checks_drop(struct pr_head_checks *p);
 STATUS enum status pr_ci_mark(const struct pr_ci *ci, uint64_t *mark, struct pr_error *err);
