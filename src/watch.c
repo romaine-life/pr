@@ -3,7 +3,7 @@
 
 #include <stdatomic.h>
 
-// How long a pause between polls is at most while nothing runs; settable for tests.
+// How long a pause between polls is at most, checks running or not; settable for tests.
 static atomic_ullong pr_poll_every = 30000;
 
 uint64_t pr_poll_every_ms(void) {
@@ -149,12 +149,11 @@ enum status pr_watch(const struct pr_ref *r, str local_dir, uint64_t timeout_ms,
                    stamp.ptr, (int)name.len, name.ptr, (int)p.failed.len, p.failed.ptr, (int)p.waiting.len,
                    p.waiting.ptr);
         }
-        bool busy = p.busy;
         pr_head_checks_drop(&p);
         if (done) {
             break;
         }
-        if (pr_ci_pause(&ci, mark, busy, s.deadline_ms, &why) != status_ok) {
+        if (pr_ci_pause(&ci, mark, s.deadline_ms, &why) != status_ok) {
             stopped = true;
             break;
         }

@@ -325,8 +325,7 @@ struct pr_head_checks {
 };
 void pr_head_checks_drop(struct pr_head_checks *p);
 STATUS enum status pr_ci_mark(const struct pr_ci *ci, uint64_t *mark, struct pr_error *err);
-STATUS enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, bool busy, uint64_t deadline_ms,
-                               struct pr_error *err);
+STATUS enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, uint64_t deadline_ms, struct pr_error *err);
 STATUS enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_error *err);
 STATUS enum status pr_ci_expects(const struct pr_ci *ci, str sha, bool *expects, struct pr_error *err);
 str pr_ci_why_none(const struct pr_ci *ci, str sha);

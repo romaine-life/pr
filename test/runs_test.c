@@ -706,6 +706,53 @@ TEST(watch_ends_at_a_failed_check_naming_the_ones_still_pending) {
     site_drop(&s);
 }
 
+// MQ-69: a watch begun while checks ran slept past its PR's landing. Each pause asked strip-owner
+// to wait for the repo's next event till the watch's own deadline, and strip-owner, reading none
+// of Forgejo's events, never woke it. A pause now asks for one poll's time at most, checks running
+// or not, so a missed event costs one poll.
+struct pause_seen {
+    int waits;
+    struct sproto_wait_request asked;
+};
+
+STATUS static enum status pause_dispatch(void *context, str method, str params, struct buf *result,
+                                         struct error *err) {
+    struct pause_seen *seen = context;
+    if (str_eq(method, STR("wait"))) {
+        seen->waits++;
+        decl_drop(&sproto_wait_request_decl, &seen->asked);
+        seen->asked = (struct sproto_wait_request){0};
+        if (decl_json_read(&sproto_wait_request_decl, params, &seen->asked, alloc_heap(), err) != status_ok) {
+            return status_failed;
+        }
+    }
+    buf_put(result, STR("0"));
+    return status_ok;
+}
+
+TEST(a_pause_while_checks_run_lasts_one_poll_not_the_whole_watch) {
+    struct pause_seen seen = {0};
+    struct sproto_local local = {.dispatch = pause_dispatch, .context = &seen};
+    sproto_use_local(&local);
+    struct pr_ref r = mq69_pr();
+    struct pr_ci ci = {.r = &r};
+    buf_init(&ci.base, alloc_heap());
+    uint64_t two_hours = 2ULL * 60 * 60 * 1000;
+    struct pr_error err;
+    CHECK_EQ(pr_ci_pause(&ci, 7, platform_timer_ms() + two_hours, &err), status_ok);
+    EXPECT_EQ(seen.waits, 1);
+    EXPECT_EQ(seen.asked.seq, 7);
+    EXPECT(str_eq(buf_str(&seen.asked.repo), STR("o/app")));
+    EXPECT(seen.asked.seconds <= (int64_t)(pr_poll_every_ms() / 1000) + 1);
+    // A deadline nearer than a poll is kept.
+    CHECK_EQ(pr_ci_pause(&ci, 7, platform_timer_ms() + 3000, &err), status_ok);
+    EXPECT(seen.asked.seconds <= 4);
+    sproto_use_local(nullptr);
+    decl_drop(&sproto_wait_request_decl, &seen.asked);
+    buf_drop(&ci.base);
+    pr_ref_drop(&r);
+}
+
 TEST(a_follow_settles_when_its_jobs_end) {
     struct forgejo_job_list all = {0};
     struct forgejo_job *a = DECL_PUSH(all, alloc_heap());

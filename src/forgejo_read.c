@@ -554,10 +554,14 @@ enum status pr_ci_mark(const struct pr_ci *ci, uint64_t *mark, struct pr_error *
     return s;
 }
 
-enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, bool busy, uint64_t deadline_ms, struct pr_error *err) {
+// A pause lasts till the repo's next event or one poll's time, whichever is first, checks running
+// or not: an event that never reaches strip-owner costs one poll, not the watch's whole timeout
+// (MQ-69: with every event unreadable to it, watches begun while checks ran slept on past their
+// PRs' landing till something else moved the repo).
+enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, uint64_t deadline_ms, struct pr_error *err) {
     uint64_t now = platform_timer_ms();
     uint64_t wait = deadline_ms > now ? deadline_ms - now : 0;
-    if (!busy && wait > pr_poll_every_ms()) {
+    if (wait > pr_poll_every_ms()) {
         wait = pr_poll_every_ms();
     }
     struct sproto_wait_request req = {.seq = mark, .seconds = (int64_t)(wait / 1000) + 1};
