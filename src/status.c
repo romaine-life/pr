@@ -7,6 +7,12 @@ enum status pr_status(const struct pr_ref *r, str local_dir, struct pr_out w, st
     return pr_forgejo_read(r, local_dir, w, &ci, err);
 }
 
+enum status pr_status_on(struct forgejo_client *c, const struct pr_ref *r, str local_dir, struct pr_out w,
+                         struct pr_error *err) {
+    struct pr_ci_result ci;
+    return pr_forgejo_read_on(c, r, local_dir, w, &ci, err);
+}
+
 str pr_draft_detail(int64_t checks) {
     if (checks == 0) {
         return STR("no checks, still draft");

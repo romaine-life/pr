@@ -166,7 +166,7 @@ void pr_merge_stages(struct forgejo_client *c, str repo, str merge, int64_t merg
     struct forgejo_status queue = {0};
     bool has_queue = false;
     struct pr_error err;
-    if (pr_head_statuses(c, repo, merge, &released, &queue, &has_queue, &err) != status_ok) {
+    if (pr_head_statuses(c, repo, merge, 0, &released, &queue, &has_queue, &err) != status_ok) {
         pr_buf_set(&st->release, STR(SPROTO_CHECK_WAITING));
         return;
     }
