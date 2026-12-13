@@ -225,7 +225,29 @@ STATUS static enum status pr_looked_up_state(void *context, int64_t run, struct 
     return s;
 }
 
-enum status pr_head_statuses(struct forgejo_client *c, str repo, str sha, struct forgejo_status_list *ci,
+// Keeps pull request pr's own runs' statuses in place (MQ-69). A status naming no run, or a run
+// Forgejo doesn't know, stays.
+STATUS static enum status pr_keep_own(struct forgejo_client *c, str repo, int64_t pr,
+                                      struct forgejo_status_list *statuses, struct pr_error *err) {
+    size_t kept = 0;
+    enum status st = status_ok;
+    for (size_t i = 0; i < statuses->len; i++) {
+        int64_t run = st == status_ok ? pr_run_number(&statuses->items[i]) : 0;
+        int64_t of = 0;
+        if (run != 0) {
+            st = pr_run_pr(c, repo, run, &of, err);
+        }
+        if (st == status_ok && run != 0 && of != 0 && of != pr) {
+            decl_drop(&forgejo_status_decl, &statuses->items[i]);
+        } else {
+            statuses->items[kept++] = statuses->items[i];
+        }
+    }
+    statuses->len = kept;
+    return st;
+}
+
+enum status pr_head_statuses(struct forgejo_client *c, str repo, str sha, int64_t pr, struct forgejo_status_list *ci,
                              struct forgejo_status *queue, bool *has_queue, struct pr_error *err) {
     struct forgejo_status_list all = {0};
     struct forgejo_error ferr;
@@ -235,6 +257,12 @@ enum status pr_head_statuses(struct forgejo_client *c, str repo, str sha, struct
         return status_failed;
     }
     pr_split_queue(&all, ci, queue, has_queue);
+    if (pr != 0 && pr_keep_own(c, repo, pr, ci, err) != status_ok) {
+        forgejo_list_drop(&forgejo_status_decl, ci);
+        decl_drop(&forgejo_status_decl, queue);
+        *has_queue = false;
+        return status_failed;
+    }
     struct pr_run_lookup l = {c, repo};
     if (pr_mark_abandoned(ci, pr_looked_up_state, &l, err) != status_ok) {
         forgejo_list_drop(&forgejo_status_decl, ci);
@@ -274,6 +302,14 @@ enum status pr_forgejo_read(const struct pr_ref *r, str local_dir, struct pr_out
     if (pr_client(&c, err) != status_ok) {
         return status_failed;
     }
+    enum status st = pr_forgejo_read_on(c, r, local_dir, w, result, err);
+    forgejo_client_free(c);
+    return st;
+}
+
+enum status pr_forgejo_read_on(struct forgejo_client *c, const struct pr_ref *r, str local_dir, struct pr_out w,
+                               struct pr_ci_result *result, struct pr_error *err) {
+    *result = (struct pr_ci_result){0};
     str repo = buf_str(&r->repo);
     struct forgejo_pr pr = {0};
     struct forgejo_review_list reviews = {0};
@@ -346,7 +382,7 @@ enum status pr_forgejo_read(const struct pr_ref *r, str local_dir, struct pr_out
         pr_say(w, "\n");
     }
 
-    if (pr_head_statuses(c, repo, sha, &statuses, &queue, &has_queue, err) != status_ok) {
+    if (pr_head_statuses(c, repo, sha, r->number, &statuses, &queue, &has_queue, err) != status_ok) {
         st = status_failed;
         goto out;
     }
@@ -494,7 +530,6 @@ out:
     forgejo_list_drop(&forgejo_status_decl, &statuses);
     forgejo_list_drop(&forgejo_review_decl, &reviews);
     decl_drop(&forgejo_pr_decl, &pr);
-    forgejo_client_free(c);
     return st;
 }
 
@@ -519,10 +554,14 @@ enum status pr_ci_mark(const struct pr_ci *ci, uint64_t *mark, struct pr_error *
     return s;
 }
 
-enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, bool busy, uint64_t deadline_ms, struct pr_error *err) {
+// A pause lasts till the repo's next event or one poll's time, whichever is first, checks running
+// or not: an event that never reaches strip-owner costs one poll, not the watch's whole timeout
+// (MQ-69: with every event unreadable to it, watches begun while checks ran slept on past their
+// PRs' landing till something else moved the repo).
+enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, uint64_t deadline_ms, struct pr_error *err) {
     uint64_t now = platform_timer_ms();
     uint64_t wait = deadline_ms > now ? deadline_ms - now : 0;
-    if (!busy && wait > pr_poll_every_ms()) {
+    if (wait > pr_poll_every_ms()) {
         wait = pr_poll_every_ms();
     }
     struct sproto_wait_request req = {.seq = mark, .seconds = (int64_t)(wait / 1000) + 1};
@@ -546,6 +585,15 @@ void pr_head_checks_drop(struct pr_head_checks *p) {
     buf_drop(&p->title);
     buf_drop(&p->url);
     buf_drop(&p->counts);
+    buf_drop(&p->failed);
+    buf_drop(&p->waiting);
+}
+
+static void pr_name_into(struct buf *list, str name) {
+    if (list->len > 0) {
+        buf_put(list, STR(", "));
+    }
+    buf_put(list, name);
 }
 
 enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_error *err) {
@@ -561,7 +609,8 @@ enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_e
     struct forgejo_status_list statuses = {0};
     struct forgejo_status queue = {0};
     bool has_queue = false;
-    if (pr_head_statuses(ci->c, repo, buf_str(&pr.head.sha), &statuses, &queue, &has_queue, err) != status_ok) {
+    if (pr_head_statuses(ci->c, repo, buf_str(&pr.head.sha), ci->r->number, &statuses, &queue, &has_queue, err) !=
+        status_ok) {
         decl_drop(&forgejo_pr_decl, &pr);
         return status_failed;
     }
@@ -574,6 +623,20 @@ enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_e
     pr_buf_set(&out->url, buf_str(&pr.html_url));
     out->total = (int64_t)statuses.len;
     out->busy = pending > 0;
+    out->failing = failing;
+    pr_buf_set(&out->failed, STR(""));
+    pr_buf_set(&out->waiting, STR(""));
+    for (size_t i = 0; i < statuses.len; i++) {
+        int64_t p = 0;
+        int64_t f = 0;
+        int64_t n = 0;
+        pr_tally_one(&statuses.items[i], &p, &f, &n);
+        if (f > 0) {
+            pr_name_into(&out->failed, buf_str(&statuses.items[i].context));
+        } else if (p > 0) {
+            pr_name_into(&out->waiting, buf_str(&statuses.items[i].context));
+        }
+    }
     pr_buf_set(&out->counts, STR(""));
     buf_format(&out->counts, "pending=%lld failing=%lld warning=%lld", (long long)pending, (long long)failing,
                (long long)neutral);
@@ -816,7 +879,8 @@ enum status pr_ready_on(struct forgejo_client *c, const struct pr_ref *r, const 
     struct forgejo_status_list statuses = {0};
     struct forgejo_status queue = {0};
     bool has_queue = false;
-    if (pr_head_statuses(c, repo, buf_str(&pr.head.sha), &statuses, &queue, &has_queue, err) != status_ok) {
+    if (pr_head_statuses(c, repo, buf_str(&pr.head.sha), r->number, &statuses, &queue, &has_queue, err) !=
+        status_ok) {
         st = status_failed;
         goto out;
     }
@@ -833,7 +897,7 @@ enum status pr_ready_on(struct forgejo_client *c, const struct pr_ref *r, const 
     if (opt->auto_merge && !pr_would(opt, w, "squash-merge the verified head and delete the branch")) {
         land_failed = pr_land_or_merged(c, r, buf_str(&pr.head.sha), &elsewhere, &landed) != status_ok;
     }
-    if (pr_status(r, opt->local_dir, w, err) != status_ok) {
+    if (pr_status_on(c, r, opt->local_dir, w, err) != status_ok) {
         if (land_failed) {
             str l = pr_error_text(&landed);
             pr_wrap(err, "%.*s\n", PR_SAY_S(l));

@@ -490,11 +490,7 @@ enum status pr_target_runs(struct forgejo_client *c, const struct pr_log_target 
     }
     // The runs of this pull request only (MQ-69): the head commit's statuses come from every run on
     // it, so a pull request opened again on a closed one's commit named the closed one's runs too, and
-    // its failed job was the log shown (ix/source#23 showed #22's check-build). A run's prettyref is
-    // "#<n>" for the pull request it was triggered for.
-    struct buf own;
-    buf_init(&own, alloc_heap());
-    buf_format(&own, "#%lld", (long long)t->pr.number);
+    // its failed job was the log shown (ix/source#23 showed #22's check-build).
     struct pr_runs named = {0};
     if (s != status_ok) {
         pr_fail_forgejo(err, &ferr);
@@ -507,14 +503,11 @@ enum status pr_target_runs(struct forgejo_client *c, const struct pr_log_target 
             }
         }
         for (size_t i = 0; i < named.len && s == status_ok; i++) {
-            struct forgejo_run run = {0};
-            s = forgejo_run(c, repo, named.items[i], &run, &ferr);
-            if (s != status_ok) {
-                pr_fail_forgejo(err, &ferr);
-            } else if (str_eq(buf_str(&run.event), STR("pull_request")) && str_eq(buf_str(&run.ref), buf_str(&own))) {
+            int64_t of = 0;
+            s = pr_run_pr(c, repo, named.items[i], &of, err);
+            if (s == status_ok && of == t->pr.number) {
                 pr_runs_push(out, named.items[i]);
             }
-            decl_drop(&forgejo_run_decl, &run);
         }
     }
     if (s == status_ok) {
@@ -532,7 +525,6 @@ enum status pr_target_runs(struct forgejo_client *c, const struct pr_log_target 
         }
     }
     pr_runs_drop(&named);
-    buf_drop(&own);
     forgejo_list_drop(&forgejo_status_decl, &statuses);
     decl_drop(&forgejo_pr_decl, &pr);
     return s;

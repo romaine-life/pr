@@ -186,6 +186,10 @@ bool pr_logging(void);
 // The run numbered number in repo, from pr_set_known_run's answer when it knows it.
 STATUS enum status pr_lookup_run(struct forgejo_client *c, str repo, int64_t number, struct forgejo_run *out,
                                  struct pr_error *err);
+// The pull request run number in repo was for (MQ-69): its number for a pull_request run, whose
+// prettyref is "#<n>"; -1 for a run of another event; 0 for a run Forgejo doesn't know. Read from
+// Forgejo once a run: strip-owner's known runs don't carry it, and it never changes.
+STATUS enum status pr_run_pr(struct forgejo_client *c, str repo, int64_t number, int64_t *pr, struct pr_error *err);
 
 // --- The caller's world (world.c) and the hold (hold.c) ------------------------------------------
 
@@ -269,12 +273,20 @@ STATUS enum status pr_mark_abandoned(struct forgejo_status_list *statuses, pr_ru
 // Moves all's statuses to ci, but anvil's newest into *queue (*has_queue); all is emptied.
 void pr_split_queue(struct forgejo_status_list *all, struct forgejo_status_list *ci, struct forgejo_status *queue,
                     bool *has_queue);
-// The head's statuses split from anvil's, the dead runs' marked abandoned.
-STATUS enum status pr_head_statuses(struct forgejo_client *c, str repo, str sha, struct forgejo_status_list *ci,
-                                    struct forgejo_status *queue, bool *has_queue, struct pr_error *err);
-// The fixed read status prints.
+// The head's statuses split from anvil's, the dead runs' marked abandoned. With pr, only pull
+// request pr's own runs' statuses (MQ-69): the commit's are every run's on it, and a pull request
+// opened again on a closed one's head would read the closed one's as its own. 0 for a commit's.
+STATUS enum status pr_head_statuses(struct forgejo_client *c, str repo, str sha, int64_t pr,
+                                    struct forgejo_status_list *ci, struct forgejo_status *queue, bool *has_queue,
+                                    struct pr_error *err);
+// The fixed read status prints, with its own client or with c.
 STATUS enum status pr_forgejo_read(const struct pr_ref *r, str local_dir, struct pr_out w,
                                    struct pr_ci_result *result, struct pr_error *err);
+STATUS enum status pr_forgejo_read_on(struct forgejo_client *c, const struct pr_ref *r, str local_dir,
+                                      struct pr_out w, struct pr_ci_result *result, struct pr_error *err);
+// pr_status with c.
+STATUS enum status pr_status_on(struct forgejo_client *c, const struct pr_ref *r, str local_dir, struct pr_out w,
+                                struct pr_error *err);
 // The SET or LINKS section of a read; a failure said in its place.
 void pr_set_lines(struct forgejo_client *c, str repo, const struct forgejo_pr *pr, struct pr_out w);
 // Refuses a head whose checks aren't all in and passing.
@@ -305,11 +317,15 @@ struct pr_head_checks {
     int64_t total;
     bool busy;
     struct buf counts;
+    // A check failed: the watch ends at once (SES-1011), naming the failed and the still pending
+    // checks, each list joined by ", ".
+    int64_t failing;
+    struct buf failed;
+    struct buf waiting;
 };
 void pr_head_checks_drop(struct pr_head_checks *p);
 STATUS enum status pr_ci_mark(const struct pr_ci *ci, uint64_t *mark, struct pr_error *err);
-STATUS enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, bool busy, uint64_t deadline_ms,
-                               struct pr_error *err);
+STATUS enum status pr_ci_pause(const struct pr_ci *ci, uint64_t mark, uint64_t deadline_ms, struct pr_error *err);
 STATUS enum status pr_ci_poll(struct pr_ci *ci, struct pr_head_checks *out, struct pr_error *err);
 STATUS enum status pr_ci_expects(const struct pr_ci *ci, str sha, bool *expects, struct pr_error *err);
 str pr_ci_why_none(const struct pr_ci *ci, str sha);
