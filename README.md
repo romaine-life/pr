@@ -52,9 +52,9 @@ package until shared packages got repositories of their own
 [ORD-334](https://openproject.home.romaine.life/wp/ORD-334)). It replaced the Rust crate, which is in
 this repository's history up to the port; the Go package before it went with
 [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (v0.1.54 is its last tag). A world
-component builds it in through Ammon, beside ix/base, ix/decl, ix/forgejo-api, ix/cluster and
-ix/strip-protocol. Each Rust module is a C file of the same name, keeping its answers, writes and
-error wording; `pr_error_text(&err)` is the Rust's words.
+component builds it in through anvil/builder, beside ix/base, ix/decl, ix/forgejo-api, ix/cluster
+and ix/strip-protocol. Each Rust module is a C file of the same name, keeping its answers, writes
+and error wording; `pr_error_text(&err)` is the Rust's words.
 
 ## Testing
 

@@ -3,7 +3,7 @@
 // with, and one look at a delivery against a stand-in Forgejo.
 #include "../src/internal.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 #include <stdio.h>
 
 #include "platform/thread.h"

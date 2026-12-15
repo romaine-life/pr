@@ -2,7 +2,7 @@
 // the reading of a workflow's jobs, and pull-request rerun and times against a stand-in Forgejo.
 #include "../src/internal.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 #include <stdio.h>
 
 #include "platform/thread.h"

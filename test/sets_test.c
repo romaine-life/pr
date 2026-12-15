@@ -3,7 +3,7 @@
 // split of anvil's status from the CI's and how a PR is named.
 #include "../src/internal.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 #include <stdio.h>
 
 #include "platform/thread.h"
