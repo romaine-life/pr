@@ -74,8 +74,7 @@ static void site_file(struct site *s, str repo, str path, str body) {
 
 // ---- Which PCs a release goes to
 
-// shell-config-profile-home's machine list as it reads on main (2026-12-06): four PCs, none with a
-// forgejoRunner entry.
+// shell-config-profile-home's machine list as it reads on main (2026-12-06): four PCs.
 #define STATE "{\"machines\":{\"nelsonpc\":{},\"upstairspc\":{},\"treadmill\":{},\"nelsonlaptop\":{}}}"
 
 // The head of forgejo-runner's at-app.toml on main (v13.2.1.13), a literal-string path in it.
@@ -194,11 +193,11 @@ TEST(package_toml_first_then_at_app_toml_then_json_then_none) {
     files_start(&json);
     expect_pcs(&json, STR(RUNNER), STR(TAG), STR("forgejo-runner"), "treadmill");
     files_stop(&json);
-    // Neither: forgejo-runner goes only where a runner is set up, here nowhere; any other app goes
-    // to every PC.
+    // Neither: forgejo-runner goes to every PC, as any other app does (no PC's forgejoRunner entry
+    // is read since config-into-ix R11; none had one).
     struct files neither = {0};
     files_start(&neither);
-    expect_pcs(&neither, STR(RUNNER), STR(TAG), STR("forgejo-runner"), "");
+    expect_pcs(&neither, STR(RUNNER), STR(TAG), STR("forgejo-runner"), "nelsonlaptop nelsonpc treadmill upstairspc");
     expect_pcs(&neither, STR("o/tool"), STR("v1"), STR("tool"), "nelsonlaptop nelsonpc treadmill upstairspc");
     files_stop(&neither);
 }

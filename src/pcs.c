@@ -11,19 +11,14 @@
 #define PR_HOME_REPO "romaine-life/shell-config-profile-home"
 #define PR_HOME_STATE "machine/state.json"
 #define PR_CHECKED_OUT "home-sync/checked-out.json"
-// Without a manifest, installed only on a PC that runs a Forgejo runner.
-#define PR_RUNNER_TOOL "forgejo-runner"
 // A failure from before the release, for clocks that disagree.
 #define PR_INSTALLED_SKEW 60
 // The start of an attempt not begun: every failure heard so far is of an earlier attempt.
 #define PR_NOT_BEGUN INT64_MAX
 
-// shell-config-profile-home's machine list: each PC, and its forgejoRunner entry as Go's
-// json.RawMessage keeps it (empty where the key never came).
-#define PR_MACHINE(X) X(raw, runner, "forgejoRunner", .flags = DECL_DEFAULT)
-DECL_RECORD(pr_machine, PR_MACHINE);
-DECL_DESCRIBE(pr_machine, PR_MACHINE, .null_empty = true);
-#define PR_HOME_STATE_FIELDS(X) X(opt(map(record(pr_machine))), machines, "machines")
+// shell-config-profile-home's machine list: each PC's name. No forgejoRunner entry is read: no PC
+// had one (config-into-ix R11), so forgejo-runner without a manifest goes where any app does.
+#define PR_HOME_STATE_FIELDS(X) X(opt(map(raw)), machines, "machines")
 DECL_RECORD(pr_home_state, PR_HOME_STATE_FIELDS);
 DECL_DESCRIBE(pr_home_state, PR_HOME_STATE_FIELDS, .null_empty = true);
 
@@ -86,13 +81,12 @@ static bool pr_manifest_read(const char *file, str data, const struct decl_type 
 }
 
 // The PCs tool's manifest at tag in repo names, as at-update reads them, appended to targets: "*"
-// where it names none, or where the release has no manifest to say, which *manifest reports.
+// where it names none, or where the release has no manifest to say.
 STATUS static enum status pr_targets(const struct pr_look *l, str repo, str tag, str tool,
-                                     struct forgejo_strings *targets, bool *manifest, struct pr_error *err) {
+                                     struct forgejo_strings *targets, struct pr_error *err) {
     const char *file = nullptr;
     struct buf data;
     buf_init(&data, alloc_heap());
-    *manifest = false;
     if (pr_manifest_at(l, repo, tag, &file, &data, err) != status_ok) {
         pr_wrap(err, "which PCs %.*s %.*s goes to: ", (int)repo.len, repo.ptr, (int)tag.len, tag.ptr);
         buf_drop(&data);
@@ -100,7 +94,6 @@ STATUS static enum status pr_targets(const struct pr_look *l, str repo, str tag,
     }
     bool named = false;
     if (file != nullptr) {
-        *manifest = true;
         struct pr_manifest m = {0};
         struct buf why;
         buf_init(&why, alloc_heap());
@@ -143,8 +136,7 @@ static void pr_sort_strings(struct forgejo_strings *l) {
 enum status pr_look_pcs(const struct pr_look *l, str repo, str tag, str tool, struct forgejo_strings *pcs,
                         struct forgejo_strings *away, struct pr_error *err) {
     struct forgejo_strings targets = {0};
-    bool manifest = false;
-    if (pr_targets(l, repo, tag, tool, &targets, &manifest, err) != status_ok) {
+    if (pr_targets(l, repo, tag, tool, &targets, err) != status_ok) {
         forgejo_list_drop(&decl_string, &targets);
         return status_failed;
     }
@@ -165,12 +157,6 @@ enum status pr_look_pcs(const struct pr_look *l, str repo, str tag, str tool, st
     }
     for (size_t i = 0; s == status_ok && state.machines.some && i < state.machines.value.len; i++) {
         str name = buf_str(&state.machines.value.items[i].key);
-        str runner = buf_str(&state.machines.value.items[i].value.runner);
-        // Go's RawMessage: empty where the key never came, its text where it did.
-        bool absent = runner.len == 0 || str_eq(runner, STR("null"));
-        if (!manifest && str_eq(tool, STR(PR_RUNNER_TOOL)) && absent) {
-            continue;
-        }
         for (size_t k = 0; k < targets.len; k++) {
             str want = buf_str(&targets.items[k]);
             if (str_eq(want, STR("*")) || pr_equal_fold(want, name)) {
