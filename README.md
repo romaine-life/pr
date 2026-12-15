@@ -75,7 +75,7 @@ Where the C differs from the Rust:
   (`refreshes`) and waits while Argo CD refreshes. A refresh that came and went with the app
   still before the change, or that the cluster refused, is a problem ("Argo CD refresh didn't
   reach main") with Argo CD's events, read once through `events`, and is never asked again.
-- A malformed `release.toml`, a PC's `machine/state.json` or an at-update list is worded as
+- A malformed `release.toml` or an at-update list is worded as
   ix/decl and tomlc17 word it.
 - Text that isn't UTF-8 keeps its bytes where the Rust showed U+FFFD.
 - A workflow file is read by libyaml itself into go-yaml's nodes, as the Rust did: go-yaml's

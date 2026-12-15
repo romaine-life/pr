@@ -74,9 +74,6 @@ static void site_file(struct site *s, str repo, str path, str body) {
 
 // ---- Which PCs a release goes to
 
-// shell-config-profile-home's machine list as it reads on main (2026-12-06): four PCs.
-#define STATE "{\"machines\":{\"nelsonpc\":{},\"upstairspc\":{},\"treadmill\":{},\"nelsonlaptop\":{}}}"
-
 // The head of forgejo-runner's at-app.toml on main (v13.2.1.13), a literal-string path in it.
 #define RUNNER_TOML                                                                                                \
     "schema = 1\n"                                                                                                 \
@@ -106,7 +103,7 @@ static void site_file(struct site *s, str repo, str path, str body) {
 #define RUNNER "nelsong6/forgejo-runner"
 #define TAG "v13.2.1.13"
 
-// A look whose Forgejo has only the home PCs' list and the files given.
+// A look whose Forgejo has only the files given; the PCs are the house's (house_pcs.h).
 struct files {
     struct site site;
     struct server *srv;
@@ -114,7 +111,6 @@ struct files {
 };
 
 static void files_start(struct files *f) {
-    site_file(&f->site, STR("romaine-life/shell-config-profile-home"), STR("machine/state.json"), STR(STATE));
     f->srv = server_start(serve_site, &f->site);
     f->look = (struct pr_look){.forge = client_of(f->srv), .usual = usual_none};
 }

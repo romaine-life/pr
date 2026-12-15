@@ -17,6 +17,8 @@ ix/logline
 ix/pcre2-world
 pcre2
 ix/platform
+# The house's PCs (house_pcs.h): which PCs a release is delivered to.
+ix/house
 # The strip's state, written through strip-owner.
 ix/strip-protocol
 # The caller's pane and the hold's tab option, from the world.

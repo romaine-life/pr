@@ -7,20 +7,14 @@
 // waited for. A landing's batch (MQ-11) delivers a release whose own run skipped its deliver job.
 #include "internal.h"
 
-// Where the home PCs are listed, and which of them an app's release goes to.
-#define PR_HOME_REPO "romaine-life/shell-config-profile-home"
-#define PR_HOME_STATE "machine/state.json"
+#include <house_pcs.h>
+
+// Which of the house's PCs (ix/house's house_pcs.h) are checked out.
 #define PR_CHECKED_OUT "home-sync/checked-out.json"
 // A failure from before the release, for clocks that disagree.
 #define PR_INSTALLED_SKEW 60
 // The start of an attempt not begun: every failure heard so far is of an earlier attempt.
 #define PR_NOT_BEGUN INT64_MAX
-
-// shell-config-profile-home's machine list: each PC's name. No forgejoRunner entry is read: no PC
-// had one (config-into-ix R11), so forgejo-runner without a manifest goes where any app does.
-#define PR_HOME_STATE_FIELDS(X) X(opt(map(raw)), machines, "machines")
-DECL_RECORD(pr_home_state, PR_HOME_STATE_FIELDS);
-DECL_DESCRIBE(pr_home_state, PR_HOME_STATE_FIELDS, .null_empty = true);
 
 // An app's manifest as pcs.go reads it: each app's targets.
 #define PR_APP_TARGETS(X) X(list(string), targets, "targets", .flags = DECL_DEFAULT)
@@ -143,20 +137,10 @@ enum status pr_look_pcs(const struct pr_look *l, str repo, str tag, str tool, st
     struct buf data;
     buf_init(&data, alloc_heap());
     struct forgejo_error ferr;
-    struct pr_home_state state = {0};
     struct error e;
     enum status s = status_ok;
-    if (forgejo_file(l->forge, STR(PR_HOME_REPO), STR("main"), STR(PR_HOME_STATE), &data, &ferr) != status_ok) {
-        pr_fail_forgejo(err, &ferr);
-        pr_wrap(err, "the home PCs (%s %s): ", PR_HOME_REPO, PR_HOME_STATE);
-        s = status_failed;
-    } else if (decl_json_read(&pr_home_state_decl, buf_str(&data), &state, alloc_heap(), &e) != status_ok) {
-        str why = error_text(&e);
-        pr_fail(err, pr_other, "%s: %.*s", PR_HOME_STATE, (int)why.len, why.ptr);
-        s = status_failed;
-    }
-    for (size_t i = 0; s == status_ok && state.machines.some && i < state.machines.value.len; i++) {
-        str name = buf_str(&state.machines.value.items[i].key);
+    for (size_t i = 0; i < HOUSE_PC_COUNT; i++) {
+        str name = str_from(house_pcs[i].name);
         for (size_t k = 0; k < targets.len; k++) {
             str want = buf_str(&targets.items[k]);
             if (str_eq(want, STR("*")) || pr_equal_fold(want, name)) {
@@ -166,17 +150,13 @@ enum status pr_look_pcs(const struct pr_look *l, str repo, str tag, str tool, st
         }
     }
     pr_sort_strings(pcs);
-    decl_drop(&pr_home_state_decl, &state);
-    if (s == status_ok) {
-        buf_clear(&data);
-        if (forgejo_file(l->forge, STR(PR_SUITES_REPO), STR("main"), STR(PR_CHECKED_OUT), &data, &ferr) != status_ok) {
-            pr_fail_forgejo(err, &ferr);
-            s = pr_not_found(err) ? status_ok : status_failed;
-        } else if (decl_json_read_list(&decl_string, buf_str(&data), away, alloc_heap(), &e) != status_ok) {
-            str why = error_text(&e);
-            pr_fail(err, pr_other, "%s: %.*s", PR_CHECKED_OUT, (int)why.len, why.ptr);
-            s = status_failed;
-        }
+    if (forgejo_file(l->forge, STR(PR_SUITES_REPO), STR("main"), STR(PR_CHECKED_OUT), &data, &ferr) != status_ok) {
+        pr_fail_forgejo(err, &ferr);
+        s = pr_not_found(err) ? status_ok : status_failed;
+    } else if (decl_json_read_list(&decl_string, buf_str(&data), away, alloc_heap(), &e) != status_ok) {
+        str why = error_text(&e);
+        pr_fail(err, pr_other, "%s: %.*s", PR_CHECKED_OUT, (int)why.len, why.ptr);
+        s = status_failed;
     }
     buf_drop(&data);
     forgejo_list_drop(&decl_string, &targets);
