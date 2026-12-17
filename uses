@@ -29,3 +29,5 @@ libyaml
 ix/cluster
 # at-update's list and an app's at-app.toml, read as the toml crate reads them.
 tomlc17
+# The work item a PR links, once they are ix's own (src/ticket.c).
+ix/work-items

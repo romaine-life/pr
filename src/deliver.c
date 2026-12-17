@@ -3,6 +3,8 @@
 // repo the change has to reach: the PR's own, and each that takes its module up.
 #include "internal.h"
 
+#include <work_items_app.h>
+
 // The bump workflow before anvil wrote the bumps (MQ-8): a target started on it waits for main now.
 #define PR_OLD_SUITE_BUMP "go/dependencies.yml"
 // The default suite's push run, which a release waits for like a workflow of the repo's own.
@@ -704,7 +706,15 @@ enum status pr_ticket_of(const struct pr_look *l, const struct sproto_note *n, s
     size_t start = 0;
     size_t end = 0;
     str body = buf_str(&p.body);
-    if (pr_match(pr_pattern_work_package, body, 0, &start, &end, nullptr)) {
+    if (wi_used()) {
+        // ix's own work item, whichever way its address was written.
+        struct forgejo_strings ids = {0};
+        pr_ticket_ids(body, &ids);
+        if (ids.len > 0) {
+            buf_format(out, WI_LINK "%.*s", (int)ids.items[0].len, ids.items[0].ptr);
+        }
+        forgejo_list_drop(&decl_string, &ids);
+    } else if (pr_match(pr_pattern_work_package, body, 0, &start, &end, nullptr)) {
         buf_put(out, str_slice(body, start, end - start));
     }
     decl_drop(&forgejo_pr_decl, &p);
