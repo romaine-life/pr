@@ -6,6 +6,8 @@
 #include <netclient.h>
 #include <work_items_app.h>
 
+#include "pr_doors.h"
+
 #define PR_NO_TICKET                                                                                               \
     "a PR's description must link its OpenProject work package by its project-based ID (" AUTHCLIENT_OPENPROJECT_URL \
     "/wp/HOMECFG-53); file one first if there is none"
@@ -38,7 +40,7 @@ static void pr_look_up_ticket(str wp, struct buf *why) {
         .method = STR("GET"), .url = buf_str(&url), .headers = &header, .header_count = 1};
     struct netclient_response *resp = nullptr;
     struct netclient_error nerr;
-    enum status sent = netclient_send(netclient_shared(), &req, &resp, &nerr);
+    enum status sent = pr_door_openproject(nullptr, netclient_shared(), &req, &resp, &nerr);
     buf_drop(&bearer);
     buf_drop(&url);
     authclient_credentials_drop(&cred);
