@@ -31,3 +31,5 @@ ix/cluster
 tomlc17
 # The work item a PR links, once they are ix's own (src/ticket.c).
 ix/work-items
+# What it asks of the core, as calls on its run's line (sessions/calls.h).
+ix/sessions
