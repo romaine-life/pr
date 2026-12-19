@@ -2,6 +2,9 @@
 // lines share.
 #include "internal.h"
 
+#include "base/dates.h"
+#include "base/utf8.h"
+
 enum status pr_status(const struct pr_ref *r, str local_dir, struct pr_out w, struct pr_error *err) {
     struct pr_ci_result ci;
     return pr_forgejo_read(r, local_dir, w, &ci, err);
@@ -72,23 +75,17 @@ void pr_first_line(str body, struct buf *out) {
     str line = body;
     str rest;
     pr_cut(body, STR("\n"), &line, &rest);
-    // 100 characters: UTF-8's lead bytes counted.
-    size_t chars = 0;
+    // 100 characters.
     size_t i = 0;
-    for (; i < line.len; i++) {
-        if (((unsigned char)line.ptr[i] & 0xC0) != 0x80) {
-            if (chars == 100) {
-                break;
-            }
-            chars++;
-        }
+    for (size_t chars = 0; i < line.len && chars < 100; chars++) {
+        (void)utf8_next(line, &i);
     }
     buf_put(out, str_slice(line, 0, i));
 }
 
 void pr_clock(str stamp, struct buf *out) {
-    struct forgejo_moment m;
-    if (!forgejo_parse_rfc3339(stamp, &m)) {
+    struct date_moment m;
+    if (!date_rfc3339_parse(stamp, &m)) {
         buf_put(out, stamp);
         return;
     }

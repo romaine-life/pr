@@ -1,6 +1,8 @@
 // The Go's string and time helpers the crate kept (gore.rs), in C's terms.
 #include "internal.h"
 
+#include "base/dates.h"
+
 struct buf pr_buf_of(str s) {
     struct buf b;
     buf_init(&b, alloc_heap());
@@ -128,11 +130,11 @@ int64_t pr_atoi(str s) {
 }
 
 int64_t pr_unix(str stamp) {
-    struct forgejo_moment m;
-    if (!forgejo_parse_rfc3339(stamp, &m)) {
+    struct date_moment m;
+    if (!date_rfc3339_parse(stamp, &m)) {
         return 0;
     }
-    return m.secs;
+    return m.unix;
 }
 
 int64_t pr_now_unix(void) {
@@ -140,19 +142,16 @@ int64_t pr_now_unix(void) {
     return ms >= 0 ? ms / 1000 : -((-ms + 999) / 1000);
 }
 
-// Seconds into the day of a Unix time in the PC's zone.
-static int64_t pr_local_day_seconds(int64_t unix_secs) {
-    int64_t local = unix_secs + platform_utc_offset(unix_secs);
-    int64_t s = local % 86400;
-    return s < 0 ? s + 86400 : s;
+// A Unix time's wall clock in the PC's zone, as layout writes it.
+static void pr_local_clock(int64_t unix_secs, const char *layout, struct buf *out) {
+    struct date_moment m = {.unix = unix_secs, .offset = platform_utc_offset(unix_secs)};
+    date_format(out, m, layout);
 }
 
 void pr_now_clock(struct buf *out) {
-    int64_t s = pr_local_day_seconds(pr_now_unix());
-    buf_format(out, "%02lld:%02lld:%02lld", (long long)(s / 3600), (long long)(s / 60 % 60), (long long)(s % 60));
+    pr_local_clock(pr_now_unix(), "15:04:05", out);
 }
 
 void pr_clock_hm(int64_t unix_secs, struct buf *out) {
-    int64_t s = pr_local_day_seconds(unix_secs);
-    buf_format(out, "%02lld:%02lld", (long long)(s / 3600), (long long)(s / 60 % 60));
+    pr_local_clock(unix_secs, "15:04", out);
 }

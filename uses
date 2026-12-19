@@ -17,6 +17,8 @@ ix/logline
 ix/pcre2-world
 pcre2
 ix/platform
+# Trying again: a merge Forgejo is still checking, a head still to move, a followed job's log.
+ix/retry
 # The house's PCs (house_pcs.h): which PCs a release is delivered to.
 ix/house
 # The strip's state, written through strip-owner.

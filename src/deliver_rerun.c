@@ -2,6 +2,8 @@
 // AGT-23, AHT-154).
 #include "internal.h"
 
+#include "base/dates.h"
+
 // Records a rerun on t: when, and why, from now.
 static void pr_reran(const struct pr_look *l, struct sproto_target *t, const struct forgejo_strings *ran, str why) {
     if (ran->len == 0) {
@@ -254,9 +256,9 @@ enum status pr_merged_note(const struct pr_look *l, const struct sproto_note *n,
         pr_buf_set(&out->merge, buf_str(&p.merge_commit_sha));
         pr_buf_set(&out->url, buf_str(&p.html_url));
         pr_buf_set(&out->title, buf_str(&p.title));
-        struct forgejo_moment at;
-        if (forgejo_parse_rfc3339(buf_str(&p.merged_at), &at)) {
-            out->merged = at.secs;
+        struct date_moment at;
+        if (date_rfc3339_parse(buf_str(&p.merged_at), &at)) {
+            out->merged = at.unix;
         }
     }
     decl_drop(&forgejo_pr_decl, &p);

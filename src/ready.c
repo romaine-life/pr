@@ -1,6 +1,7 @@
 // Handing a PR over (ready.go), the write side of status.
 #include "internal.h"
 
+#include <retry.h>
 #include <stdatomic.h>
 
 // How many polls of every_ms a branch update is given to move the head; settable so tests
@@ -13,19 +14,44 @@ void pr_set_move_pace(unsigned tries, uint64_t every_ms) {
     atomic_store(&pr_move_every_ms, every_ms);
 }
 
+struct pr_head_move {
+    const struct pr_ref *r;
+    str before;
+    struct buf sha;
+};
+
+// One look at the head: done once Forgejo gives one other than before. Forgejo moves it on its
+// own time and tells nobody, so a read that fails is tried again like one that hasn't moved.
+static enum retry_try pr_head_moved(void *context, uint32_t attempt, struct error *err) {
+    (void)attempt;
+    struct pr_head_move *m = context;
+    buf_clear(&m->sha);
+    struct pr_error why;
+    if (pr_head_sha(m->r, &m->sha, &why) != status_ok) {
+        *err = why.text;
+        return retry_again;
+    }
+    if (str_eq(buf_str(&m->sha), m->before)) {
+        error_set(err, "the head is still %.*s", (int)m->before.len, m->before.ptr);
+        return retry_again;
+    }
+    return retry_done;
+}
+
 void pr_wait_for_head_to_move(const struct pr_ref *r, str before) {
     unsigned tries = atomic_load(&pr_move_tries);
-    struct buf sha;
-    buf_init(&sha, alloc_heap());
-    for (unsigned i = 0; i < tries; i++) {
-        buf_clear(&sha);
-        struct pr_error err;
-        if (pr_head_sha(r, &sha, &err) == status_ok && !str_eq(buf_str(&sha), before)) {
-            break;
-        }
-        platform_retry_pause_ms(atomic_load(&pr_move_every_ms));
+    if (tries == 0) {
+        return;
     }
-    buf_drop(&sha);
+    uint64_t every = atomic_load(&pr_move_every_ms);
+    const struct retry_plan plan = {
+        .what = STR("the branch update"), .tries = tries, .first_pause_ms = every != 0 ? every : 1, .steady = true};
+    struct pr_head_move m = {.r = r, .before = before};
+    buf_init(&m.sha, alloc_heap());
+    // Not moving in time is no failure: the caller reads the PR as it is.
+    struct error ignored;
+    (void)retry_run(&plan, nullptr, pr_head_moved, &m, &ignored);
+    buf_drop(&m.sha);
 }
 
 enum status pr_check_local(str local_dir, str head, struct pr_error *err) {

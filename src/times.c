@@ -4,6 +4,8 @@
 // ("Complete job") stopping when it ends.
 #include "internal.h"
 
+#include "base/utf8.h"
+
 #include <stdlib.h>
 
 // A run to time and which commit of the pull request it ran on.
@@ -153,15 +155,13 @@ int64_t pr_ready_at(const struct pr_timed_job *jobs, size_t count, size_t i, int
 
 void pr_shown_name(str name, struct buf *out) {
     enum { most = 48 };
-    size_t runes = 0;
     size_t cut = name.len;
-    for (size_t i = 0; i < name.len; i++) {
-        if (((unsigned char)name.ptr[i] & 0xC0U) != 0x80U) {
-            if (runes == most - 1) {
-                cut = i;
-            }
-            runes++;
+    size_t runes = 0;
+    for (size_t i = 0; i < name.len; runes++) {
+        if (runes == most - 1) {
+            cut = i;
         }
+        (void)utf8_next(name, &i);
     }
     if (runes > most) {
         buf_put(out, str_slice(name, 0, cut));

@@ -3,6 +3,7 @@
 // them and the log's last lines.
 #include "internal.h"
 
+#include <retry.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -712,55 +713,80 @@ static struct pr_cursor *pr_cursor_of(struct pr_cursor **cursors, size_t *count,
     return at;
 }
 
+// A follow: where each job's log was read to, and how it ended.
+struct pr_following {
+    struct forgejo_client *c;
+    const struct pr_log_target *t;
+    const struct pr_runs *runs;
+    const struct pr_log_options *opt;
+    struct pr_out w;
+    struct pr_error *err;
+    struct pr_cursor *cursors;
+    size_t cursor_count;
+    size_t cursor_cap;
+    struct buf before;
+    enum status s; // a failed read, or the settled jobs' verdict
+};
+
+// One look: the new lines of each chosen job; done once they have settled.
+static enum retry_try pr_follow_look(void *context, uint32_t attempt, struct error *err) {
+    (void)attempt;
+    struct pr_following *f = context;
+    str repo = buf_str(&f->t->repo);
+    struct forgejo_job_list all = {0};
+    struct pr_jobs picked = {0};
+    f->s = pr_list_jobs(f->c, repo, f->runs, &all, f->err);
+    if (f->s == status_ok) {
+        f->s = pr_chosen(&all, f->t, f->opt, &picked, f->err);
+    }
+    // The list comes before the reads, so a job it calls finished has shown its last line.
+    for (size_t i = 0; i < picked.len && f->s == status_ok; i++) {
+        const struct forgejo_job *j = picked.items[i];
+        struct pr_cursor *at = pr_cursor_of(&f->cursors, &f->cursor_count, &f->cursor_cap, j->id);
+        buf_clear(&f->before);
+        if (picked.len > 1) {
+            buf_format(&f->before, "[%.*s] ", (int)j->name.len, j->name.ptr);
+        }
+        f->s = pr_next_lines(f->c, repo, j, at, f->w, buf_str(&f->before), f->err);
+    }
+    enum retry_try said = retry_again;
+    if (f->s != status_ok) {
+        said = retry_refused;
+    } else if (pr_settled(&picked, &all)) {
+        f->s = pr_follow_verdict(&picked, f->err);
+        said = retry_done;
+    } else {
+        error_set(err, "a job is still running");
+    }
+    pr_jobs_drop(&picked);
+    forgejo_list_drop(&forgejo_job_decl, &all);
+    return said;
+}
+
 STATUS static enum status pr_follow(struct forgejo_client *c, const struct pr_log_target *t,
                                     const struct pr_runs *runs, const struct pr_log_options *opt, struct pr_out w,
                                     struct pr_error *err) {
-    uint64_t deadline = platform_timer_ms() + opt->timeout_ms;
-    struct pr_cursor *cursors = nullptr;
-    size_t cursor_count = 0;
-    size_t cursor_cap = 0;
-    str repo = buf_str(&t->repo);
-    struct buf before;
-    buf_init(&before, alloc_heap());
-    enum status s = status_ok;
-    for (;;) {
-        struct forgejo_job_list all = {0};
-        struct pr_jobs picked = {0};
-        s = pr_list_jobs(c, repo, runs, &all, err);
-        if (s == status_ok) {
-            s = pr_chosen(&all, t, opt, &picked, err);
-        }
-        // The list comes before the reads, so a job it calls finished has shown its last line.
-        for (size_t i = 0; i < picked.len && s == status_ok; i++) {
-            const struct forgejo_job *j = picked.items[i];
-            struct pr_cursor *at = pr_cursor_of(&cursors, &cursor_count, &cursor_cap, j->id);
-            buf_clear(&before);
-            if (picked.len > 1) {
-                buf_format(&before, "[%.*s] ", (int)j->name.len, j->name.ptr);
-            }
-            s = pr_next_lines(c, repo, j, at, w, buf_str(&before), err);
-        }
-        bool done = false;
-        if (s == status_ok && pr_settled(&picked, &all)) {
-            s = pr_follow_verdict(&picked, err);
-            done = true;
-        } else if (s == status_ok && platform_timer_ms() >= deadline) {
-            pr_fail(err, pr_other, "timed out after %lldm with a job still running",
-                    (long long)(opt->timeout_ms / 60000));
-            s = status_failed;
-        }
-        pr_jobs_drop(&picked);
-        forgejo_list_drop(&forgejo_job_decl, &all);
-        if (done || s != status_ok) {
-            break;
-        }
-        platform_retry_pause_ms(pr_follow_every_ms);
+    struct pr_following f = {.c = c, .t = t, .runs = runs, .opt = opt, .w = w, .err = err};
+    buf_init(&f.before, alloc_heap());
+    // Forgejo tells nothing when a log grows, so each look is one of ix/retry's tries at a steady
+    // pace, until the jobs settle or the time is up (a timeout of 0: one look).
+    uint64_t every = pr_follow_every_ms;
+    const struct retry_plan plan = {.what = STR("the jobs"),
+                                    .limit_ms = opt->timeout_ms,
+                                    .tries = opt->timeout_ms == 0 ? 1 : 0,
+                                    .first_pause_ms = every != 0 ? every : 1,
+                                    .steady = true};
+    struct error ignored;
+    if (retry_run(&plan, nullptr, pr_follow_look, &f, &ignored) != status_ok && f.s == status_ok) {
+        pr_fail(err, pr_other, "timed out after %lldm with a job still running",
+                (long long)(opt->timeout_ms / 60000));
+        f.s = status_failed;
     }
-    buf_drop(&before);
-    if (cursors != nullptr) {
-        ALLOC_DROP(alloc_heap(), cursors, cursor_cap);
+    buf_drop(&f.before);
+    if (f.cursors != nullptr) {
+        ALLOC_DROP(alloc_heap(), f.cursors, f.cursor_cap);
     }
-    return s;
+    return f.s;
 }
 
 // One picked job's log, as a read prints it.

@@ -4,6 +4,8 @@
 // job's log says of each PC.
 #include "internal.h"
 
+#include "base/dates.h"
+
 #include <tomlc17.h>
 
 // --- Go's path (slash-separated) -----------------------------------------------------------------
@@ -957,8 +959,8 @@ void pr_delivery_words(str log, const struct buf *pcs, size_t count, str tool, s
         // Forgejo stamps each line with the time it was printed.
         str stamp;
         str rest;
-        struct forgejo_moment at;
-        if (pr_cut(line, STR(" "), &stamp, &rest) && forgejo_parse_rfc3339(stamp, &at)) {
+        struct date_moment at;
+        if (pr_cut(line, STR(" "), &stamp, &rest) && date_rfc3339_parse(stamp, &at)) {
             line = rest;
         }
         for (size_t i = 0; i < count; i++) {

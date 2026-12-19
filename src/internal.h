@@ -67,8 +67,6 @@ void pr_clock_hm(int64_t unix_secs, struct buf *out);
 
 // Go's strconv.Quote, appended.
 void pr_quote(str s, struct buf *out);
-// Go's base64.StdEncoding.DecodeString, appended; false where Go fails.
-bool pr_base64_std(str s, struct buf *out);
 // A moment as nanoseconds since 1970; Go's zero Time is PR_NO_TIME, before every other.
 #define PR_NO_TIME INT64_MIN
 // One of Forgejo's times (times.go's forgejoTime): *ok only for a year after 2000, as a step not

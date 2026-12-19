@@ -9,6 +9,8 @@
 // reads) and its excessive-aliasing guard.
 #include "internal.h"
 
+#include "base/codec.h"
+
 #include <string.h>
 
 #include <yaml.h>
@@ -832,7 +834,7 @@ static bool pr_scalar(struct pr_decoder *d, const struct pr_yaml_node *n, struct
             ok = false;
         } else if (str_eq(t, STR(PR_BINARY_TAG))) {
             is_binary = true;
-            if (!pr_base64_std(buf_str(&n->value), &binary)) {
+            if (!base64_decode_lines(&binary, base64_standard, buf_str(&n->value))) {
                 buf_put(d->err, STR("yaml: !!binary value contains invalid base64 data"));
                 ok = false;
             }

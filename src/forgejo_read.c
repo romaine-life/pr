@@ -2,6 +2,7 @@
 // watch waits on, landing a verified head, ready's steps, and the fresh loop's look at an open PR.
 #include "internal.h"
 
+#include <retry.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 
@@ -697,24 +698,48 @@ void pr_set_land_pace(unsigned tries, uint64_t every_ms) {
     atomic_store(&pr_land_every_ms, every_ms);
 }
 
+struct pr_landing {
+    struct forgejo_client *c;
+    const struct pr_ref *r;
+    str head;
+    bool force;
+    uint32_t tries;     // how many merges were asked
+    struct pr_error why; // the last one's failure
+};
+
+// One merge: tried again only while Forgejo says to try later (it is still checking the branch).
+static enum retry_try pr_merge_once(void *context, uint32_t attempt, struct error *err) {
+    struct pr_landing *l = context;
+    l->tries = attempt;
+    struct forgejo_error ferr;
+    if (forgejo_merge(l->c, buf_str(&l->r->repo), l->r->number, l->head, l->force, &ferr) == status_ok) {
+        return retry_done;
+    }
+    pr_fail_forgejo(&l->why, &ferr);
+    *err = l->why.text;
+    return ferr.kind == forgejo_try_later ? retry_again : retry_refused;
+}
+
 STATUS static enum status pr_land_with(struct forgejo_client *c, const struct pr_ref *r, str head, bool force,
                                        struct pr_error *err) {
     unsigned tries = atomic_load(&pr_land_tries);
-    for (unsigned tr = 1;; tr++) {
-        struct forgejo_error ferr;
-        if (forgejo_merge(c, buf_str(&r->repo), r->number, head, force, &ferr) == status_ok) {
-            return status_ok;
-        }
-        pr_fail_forgejo(err, &ferr);
-        if (ferr.kind != forgejo_try_later) {
-            return status_failed;
-        }
-        if (tr >= tries) {
-            pr_then(err, " after %u tries: the branch conflicts with its base, or Forgejo is still checking it", tr);
-            return status_failed;
-        }
-        platform_retry_pause_ms(atomic_load(&pr_land_every_ms));
+    uint64_t every = atomic_load(&pr_land_every_ms);
+    const struct retry_plan plan = {.what = STR("the merge"),
+                                    .tries = tries != 0 ? tries : 1,
+                                    .first_pause_ms = every != 0 ? every : 1,
+                                    .steady = true};
+    struct pr_landing l = {.c = c, .r = r, .head = head, .force = force};
+    struct error ignored;
+    if (retry_run(&plan, nullptr, pr_merge_once, &l, &ignored) == status_ok) {
+        return status_ok;
     }
+    // pr's own words, as before: Forgejo's failure, and why it's still failing after the tries.
+    *err = l.why;
+    if (pr_error_is_forgejo(err, forgejo_try_later)) {
+        pr_then(err, " after %u tries: the branch conflicts with its base, or Forgejo is still checking it",
+                (unsigned)l.tries);
+    }
+    return status_failed;
 }
 
 enum status pr_land(struct forgejo_client *c, const struct pr_ref *r, str head, struct pr_error *err) {

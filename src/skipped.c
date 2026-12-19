@@ -7,6 +7,8 @@
 // answer is its map's order and this one's is the file's.
 #include "internal.h"
 
+#include "base/dates.h"
+
 #include <string.h>
 
 // One workflow file at the commit a run read it from.
@@ -192,8 +194,8 @@ STATUS static enum status pr_commit_as_of(struct forgejo_client *c, str repo, st
         buf_put(out, ref);
         return status_ok;
     }
-    struct forgejo_moment at;
-    if (!forgejo_parse_rfc3339(created, &at)) {
+    struct date_moment at;
+    if (!date_rfc3339_parse(created, &at)) {
         struct buf q;
         buf_init(&q, alloc_heap());
         pr_quote(created, &q);
@@ -228,9 +230,9 @@ STATUS static enum status pr_commit_as_of(struct forgejo_client *c, str repo, st
     }
     bool found = false;
     for (size_t i = 0; i < commits.len && !found; i++) {
-        struct forgejo_moment when;
-        if (forgejo_parse_rfc3339(buf_str(&commits.items[i].commit.committer.date), &when) &&
-            (when.secs < at.secs || (when.secs == at.secs && when.nanos <= at.nanos))) {
+        struct date_moment when;
+        if (date_rfc3339_parse(buf_str(&commits.items[i].commit.committer.date), &when) &&
+            (when.unix < at.unix || (when.unix == at.unix && when.nanos <= at.nanos))) {
             buf_put(out, buf_str(&commits.items[i].sha));
             found = true;
         }

@@ -2,6 +2,8 @@
 // anvil's line, and the runners.
 #include "internal.h"
 
+#include "base/codec.h"
+
 // A list of records as forgejo-api's lists hold them, for the CI load's parts.
 #define PR_LIST_OF(t)                                                                                              \
     struct {                                                                                                       \
@@ -12,27 +14,14 @@
     }
 
 // Go's url.PathUnescape: %XX decoded, + kept; false for a bad escape.
-static int pr_hex(char ch) {
-    if (ch >= '0' && ch <= '9') {
-        return ch - '0';
-    }
-    if (ch >= 'a' && ch <= 'f') {
-        return ch - 'a' + 10;
-    }
-    if (ch >= 'A' && ch <= 'F') {
-        return ch - 'A' + 10;
-    }
-    return -1;
-}
-
 static bool pr_path_unescape(str s, struct buf *out) {
     for (size_t i = 0; i < s.len; i++) {
         if (s.ptr[i] != '%') {
             buf_put_byte(out, s.ptr[i]);
             continue;
         }
-        int h = i + 1 < s.len ? pr_hex(s.ptr[i + 1]) : -1;
-        int l = i + 2 < s.len ? pr_hex(s.ptr[i + 2]) : -1;
+        int h = i + 1 < s.len ? hex_digit_value(s.ptr[i + 1]) : -1;
+        int l = i + 2 < s.len ? hex_digit_value(s.ptr[i + 2]) : -1;
         if (h < 0 || l < 0) {
             return false;
         }
