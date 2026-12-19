@@ -7,9 +7,6 @@
 // homesvc on the NAS, which applies each push to the default branch of a repo carrying the nas topic
 // (AHT-177).
 #define PR_NAS_APPLIER "homesvc/nas"
-// homesvc's own repo: homesvc updates itself on the NAS from its release, and reports that as an
-// apply whose commit is the release's (AHT-177, AHT-254, ORD-78).
-#define PR_HOMESVC_REPO "ix/homesvc"
 
 // An image an app built from t's repo may run, and the release it should run it at or later, ""
 // when that isn't known.
@@ -460,11 +457,6 @@ enum status pr_deployed(const struct pr_look *l, const struct sproto_note *n, st
 STATUS static enum status pr_applier_of(const struct pr_look *l, str repo, struct buf *source, bool *on_release,
                                         struct pr_error *err) {
     *on_release = false;
-    if (str_eq(repo, STR(PR_HOMESVC_REPO))) {
-        buf_put(source, STR(PR_NAS_APPLIER));
-        *on_release = true;
-        return status_ok;
-    }
     struct pr_repo_topics e = {0};
     bool listed = false;
     enum status s = pr_look_suites(l, repo, &e, &listed, err);
