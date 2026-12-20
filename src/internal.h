@@ -45,8 +45,6 @@ bool pr_cut(str s, str sep, str *before, str *after);
 bool pr_contains(str s, str needle);
 bool pr_strip_prefix(str s, str prefix, str *rest);
 bool pr_strip_suffix(str s, str suffix, str *rest);
-// Go's strings.ToLower over ASCII, appended.
-void pr_lower(str s, struct buf *out);
 // Go's path.Base (slash-separated).
 str pr_path_base(str p);
 // Go's strconv.Atoi where the Go ignores its error: 0 for what isn't a number, the limit for one

@@ -68,13 +68,6 @@ bool pr_strip_suffix(str s, str suffix, str *rest) {
     return true;
 }
 
-void pr_lower(str s, struct buf *out) {
-    for (size_t i = 0; i < s.len; i++) {
-        char c = s.ptr[i];
-        buf_put_byte(out, c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c);
-    }
-}
-
 str pr_path_base(str p) {
     if (p.len == 0) {
         return STR(".");
