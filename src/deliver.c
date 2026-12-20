@@ -703,20 +703,13 @@ enum status pr_ticket_of(const struct pr_look *l, const struct sproto_note *n, s
         decl_drop(&forgejo_pr_decl, &p);
         return status_failed;
     }
-    size_t start = 0;
-    size_t end = 0;
-    str body = buf_str(&p.body);
-    if (wi_used()) {
-        // ix's own work item, whichever way its address was written.
-        struct forgejo_strings ids = {0};
-        pr_ticket_ids(body, &ids);
-        if (ids.len > 0) {
-            buf_format(out, WI_LINK "%.*s", (int)ids.items[0].len, ids.items[0].ptr);
-        }
-        forgejo_list_drop(&decl_string, &ids);
-    } else if (pr_match(pr_pattern_work_package, body, 0, &start, &end, nullptr)) {
-        buf_put(out, str_slice(body, start, end - start));
+    // ix's own work item, whichever way its address was written.
+    struct forgejo_strings ids = {0};
+    pr_ticket_ids(buf_str(&p.body), &ids);
+    if (ids.len > 0) {
+        buf_format(out, WI_LINK "%.*s", (int)ids.items[0].len, ids.items[0].ptr);
     }
+    forgejo_list_drop(&decl_string, &ids);
     decl_drop(&forgejo_pr_decl, &p);
     return status_ok;
 }

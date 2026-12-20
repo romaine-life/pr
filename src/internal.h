@@ -133,14 +133,12 @@ const struct pr_workflow_job *pr_workflow_job(const struct pr_workflow *w, str k
 // --- Patterns (re.c): the few read the Go's way, each compiled once -------------------------------
 
 enum pr_pattern : uint8_t {
-    pr_pattern_ticket,    // the OpenProject work package link
     pr_pattern_scanner,   // a security scanner's check name
     pr_pattern_log_stamp, // a job log line's timestamp
     pr_pattern_ansi,      // a terminal escape
     pr_pattern_error_word,
     pr_pattern_status_check, // a condition naming a status function
     pr_pattern_runner_line,  // the runner a job log's first line names
-    pr_pattern_work_package,
     pr_pattern_version_tag,
     pr_pattern_commit_tag,
     pr_pattern_pseudo_commit,

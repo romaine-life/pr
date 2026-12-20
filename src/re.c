@@ -8,7 +8,6 @@
 #include <pcre2_world.h>
 
 static const char *const pr_patterns[pr_pattern_count] = {
-    [pr_pattern_ticket] = "https://openproject\\.home\\.romaine\\.life/wp/([A-Z][A-Z0-9_]*-[0-9]+)\\b",
     [pr_pattern_scanner] = "(?i)scan|security|codeql|wiz|trivy|semgrep|gitleaks|snyk|dependency-review",
     [pr_pattern_log_stamp] = "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z ",
     // PCRE2 reads the escape, so the source holds no ESC byte.
@@ -19,10 +18,9 @@ static const char *const pr_patterns[pr_pattern_count] = {
     [pr_pattern_status_check] = "\\b(always|success|failure|cancelled)[\\t\\n\\f\\r ]*\\(",
     // How a log's first line names the runner that took the job (runners.go).
     [pr_pattern_runner_line] = "Runner ([0-9a-f-]{36}) ",
-    // deliver.go's: a work package link, a release tag, a commit, a pseudo-version's commit, the
+    // deliver.go's: a release tag, a commit, a pseudo-version's commit, the
     // next trigger under on:, a go.mod's module line and a bump workflow's go-mod-path. Go's $
     // without (?m) is the text's end, PCRE2's \z.
-    [pr_pattern_work_package] = "https://openproject\\.home\\.romaine\\.life/wp/[A-Z][A-Z0-9]*-[0-9]+",
     [pr_pattern_version_tag] = "^v[0-9]+\\.[0-9]+\\.[0-9]+",
     [pr_pattern_commit_tag] = "^[0-9a-f]{7,40}\\z",
     [pr_pattern_pseudo_commit] = "-([0-9a-f]{12})\\z",

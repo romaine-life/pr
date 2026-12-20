@@ -3,8 +3,7 @@
 ix/base
 # The strip's records and the stand-in server's answers, read and written as JSON.
 ix/decl
-# The work package a PR's description links, checked against OpenProject.
-ix/auth-client
+# netclient: forgejo-api's and cluster's headers, which pr's names, name its types.
 ix/netclient
 # Pull requests, their CI and anvil's line on Forgejo.
 ix/forgejo-api

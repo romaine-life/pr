@@ -135,13 +135,13 @@ STATUS enum status pr_changed(struct pr_error *err);
 // --- The work package a PR links (ticket.go) ---------------------------------------------------------
 
 // Why a PR with this description can't be handed over for want of a work package, appended to
-// out: it links none, or one OpenProject doesn't have. Nothing when it links a real one.
+// out: it links none, or one this PC's work items (ix/work-items) don't have. Nothing when it links a real one.
 void pr_ticket_problem(str body, struct buf *out);
 // The work packages body links, in order, each once, appended to out (forgejo_list_drop with
 // decl_string).
 void pr_ticket_ids(str body, struct forgejo_strings *out);
-// Answers why wp isn't a work package (appended to out; nothing when it is), in place of
-// OpenProject: for tests. nullptr asks OpenProject again.
+// Answers why wp isn't a work item (appended to out; nothing when it is), in place of this PC's work
+// items: for tests. nullptr asks them again.
 typedef void pr_ticket_look_up_fn(str wp, struct buf *out);
 void pr_set_ticket_look_up(pr_ticket_look_up_fn *f);
 
