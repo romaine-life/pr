@@ -2,17 +2,10 @@
 #include "internal.h"
 
 #include <retry.h>
-#include <stdatomic.h>
 
-// How many polls of every_ms a branch update is given to move the head; settable so tests
-// needn't wait.
-static atomic_uint pr_move_tries = 30;
-static atomic_ullong pr_move_every_ms = 3000;
-
-void pr_set_move_pace(unsigned tries, uint64_t every_ms) {
-    atomic_store(&pr_move_tries, tries);
-    atomic_store(&pr_move_every_ms, every_ms);
-}
+// A branch update is given 30 looks at the head, 3 s apart, to move it.
+static const struct retry_plan pr_move_plan = {
+    .what = STR("the branch update"), .tries = 30, .first_pause_ms = 3000, .steady = true};
 
 struct pr_head_move {
     const struct pr_ref *r;
@@ -39,18 +32,11 @@ static enum retry_try pr_head_moved(void *context, uint32_t attempt, struct erro
 }
 
 void pr_wait_for_head_to_move(const struct pr_ref *r, str before) {
-    unsigned tries = atomic_load(&pr_move_tries);
-    if (tries == 0) {
-        return;
-    }
-    uint64_t every = atomic_load(&pr_move_every_ms);
-    const struct retry_plan plan = {
-        .what = STR("the branch update"), .tries = tries, .first_pause_ms = every != 0 ? every : 1, .steady = true};
     struct pr_head_move m = {.r = r, .before = before};
     buf_init(&m.sha, alloc_heap());
     // Not moving in time is no failure: the caller reads the PR as it is.
     struct error ignored;
-    (void)retry_run(&plan, nullptr, pr_head_moved, &m, &ignored);
+    (void)retry_run(&pr_move_plan, nullptr, pr_head_moved, &m, &ignored);
     buf_drop(&m.sha);
 }
 

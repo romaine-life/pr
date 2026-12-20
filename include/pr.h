@@ -174,10 +174,6 @@ struct pr_ready_options {
 // reads and prints the writes it would make.
 STATUS enum status pr_ready(const struct pr_ref *r, const struct pr_ready_options *opt, struct pr_out w,
                             struct pr_error *err);
-// How many tries a branch update is given to move the head, and how far apart (30, 3 s).
-void pr_set_move_pace(unsigned tries, uint64_t every_ms);
-// How many tries a merge Forgejo answers "try later" is given, and how far apart (10, 3 s).
-void pr_set_land_pace(unsigned tries, uint64_t every_ms);
 
 // What a session reads once its PR is handed over, and what strip-owner give says of it.
 extern const char pr_handed_off[];

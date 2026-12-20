@@ -3,7 +3,6 @@
 #include "internal.h"
 
 #include <retry.h>
-#include <stdatomic.h>
 #include <stdlib.h>
 
 // A title that marks a draft, besides Forgejo's own draft flag.
@@ -690,13 +689,9 @@ str pr_ci_why_none(const struct pr_ci *ci, str sha) {
 
 // --- Landing --------------------------------------------------------------------------------------------
 
-static atomic_uint pr_land_tries = 10;
-static atomic_ullong pr_land_every_ms = 3000;
-
-void pr_set_land_pace(unsigned tries, uint64_t every_ms) {
-    atomic_store(&pr_land_tries, tries);
-    atomic_store(&pr_land_every_ms, every_ms);
-}
+// A merge Forgejo answers "try later" is given 10 tries, 3 s apart.
+static const struct retry_plan pr_land_plan = {
+    .what = STR("the merge"), .tries = 10, .first_pause_ms = 3000, .steady = true};
 
 struct pr_landing {
     struct forgejo_client *c;
@@ -722,15 +717,9 @@ static enum retry_try pr_merge_once(void *context, uint32_t attempt, struct erro
 
 STATUS static enum status pr_land_with(struct forgejo_client *c, const struct pr_ref *r, str head, bool force,
                                        struct pr_error *err) {
-    unsigned tries = atomic_load(&pr_land_tries);
-    uint64_t every = atomic_load(&pr_land_every_ms);
-    const struct retry_plan plan = {.what = STR("the merge"),
-                                    .tries = tries != 0 ? tries : 1,
-                                    .first_pause_ms = every != 0 ? every : 1,
-                                    .steady = true};
     struct pr_landing l = {.c = c, .r = r, .head = head, .force = force};
     struct error ignored;
-    if (retry_run(&plan, nullptr, pr_merge_once, &l, &ignored) == status_ok) {
+    if (retry_run(&pr_land_plan, nullptr, pr_merge_once, &l, &ignored) == status_ok) {
         return status_ok;
     }
     // pr's own words, as before: Forgejo's failure, and why it's still failing after the tries.
